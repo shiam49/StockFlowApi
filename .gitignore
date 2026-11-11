@@ -3,3 +3,9 @@
 
 # Environment
 .env
+
+# Tool caches and reports
+/phpunit.xml
+.phpunit.cache/
+.phpunit.result.cache
+/coverage/
