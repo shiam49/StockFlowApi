@@ -2,7 +2,13 @@
 
 declare(strict_types=1);
 
+use DI\ContainerBuilder;
 use Dotenv\Dotenv;
+
+/**
+ * Loads the environment and returns the dependency injection container.
+ * Every entry point (public/index.php, bin/console, tests) starts here.
+ */
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
@@ -16,3 +22,9 @@ $dotenv->required('APP_ENV')->allowedValues(['dev', 'test', 'prod']);
 $dotenv->required('APP_DEBUG')->isBoolean();
 $dotenv->required(['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD', 'REDIS_HOST'])->notEmpty();
 $dotenv->required(['DB_PORT', 'REDIS_PORT'])->isInteger();
+
+// Build the container from the definitions in config/.
+$containerBuilder = new ContainerBuilder();
+$containerBuilder->addDefinitions(__DIR__ . '/definitions.php');
+
+return $containerBuilder->build();

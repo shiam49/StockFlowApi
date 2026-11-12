@@ -27,5 +27,16 @@
 
     <php>
         <env name="APP_ENV" value="test" force="true"/>
+
+        <!-- Defaults so tests also run without a .env file (e.g. in CI).
+             Real environment variables win over this values. -->
+        <env name="APP_DEBUG" value="true"/>
+        <env name="DB_HOST" value="mysql"/>
+        <env name="DB_PORT" value="3306"/>
+        <env name="DB_NAME" value="stockflow"/>
+        <env name="DB_USER" value="stockflow"/>
+        <env name="DB_PASSWORD" value="secret"/>
+        <env name="REDIS_HOST" value="redis"/>
+        <env name="REDIS_PORT" value="6379"/>
     </php>
 </phpunit>
