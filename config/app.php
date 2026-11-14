@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Makamay\StockFlow\Http\Api\Error\HttpErrorHandler;
+use Makamay\StockFlow\Http\Api\Middleware\RejectInvalidJsonMiddleware;
 use Psr\Container\ContainerInterface;
 use Slim\App;
 use Slim\Factory\AppFactory;
@@ -32,6 +33,9 @@ $routes($app);
 // middleware goes last: it wraps everything and turns exceptions (for
 // example "route not found") into JSON error responses via HttpErrorHandler.
 // Error details are shown only in debug mode.
+
+// Reject request bodies that are not a JSON object or array
+$app->add(RejectInvalidJsonMiddleware::class);
 
 $app->addBodyParsingMiddleware();
 $app->addRoutingMiddleware();
