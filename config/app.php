@@ -31,6 +31,10 @@ $routes($app);
 // middleware goes last: it wraps everything and turns exceptions (for
 // example "route not found") into HTTP responses. Error details are shown
 // only in debug mode. Logging is turned on once a logger is added.
+
+// Decodes JSON request bodies, so actions read them with
+// $request->getParsedBody() instead of decoding them themselves.
+$app->addBodyParsingMiddleware();
 $app->addRoutingMiddleware();
 $app->addErrorMiddleware($settings['app']['debug'], false, false);
 
