@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Makamay\StockFlow\Http\Api\Error\HttpErrorHandler;
 use Psr\Container\ContainerInterface;
 use Slim\App;
 use Slim\Factory\AppFactory;
@@ -29,13 +30,14 @@ $routes($app);
 
 // Middleware runs from the last added to the first added, so the error
 // middleware goes last: it wraps everything and turns exceptions (for
-// example "route not found") into HTTP responses. Error details are shown
-// only in debug mode. Logging is turned on once a logger is added.
+// example "route not found") into JSON error responses via HttpErrorHandler.
+// Error details are shown only in debug mode.
 
-// Decodes JSON request bodies, so actions read them with
-// $request->getParsedBody() instead of decoding them themselves.
 $app->addBodyParsingMiddleware();
 $app->addRoutingMiddleware();
-$app->addErrorMiddleware($settings['app']['debug'], false, false);
+$errorMiddleware = $app->addErrorMiddleware($settings['app']['debug'], false, false);
+$errorMiddleware->setDefaultErrorHandler(
+    new HttpErrorHandler($app->getCallableResolver(), $app->getResponseFactory()),
+);
 
 return $app;

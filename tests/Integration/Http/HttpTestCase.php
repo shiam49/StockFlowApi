@@ -56,13 +56,17 @@ abstract class HttpTestCase extends TestCase
     }
 
     /**
-     * Checks that the response is JSON and returns it decoded.
+     * Checks that the response is JSON (normal or error response) and
+     * returns it decoded.
      *
      * @return array<mixed>
      */
     protected function decodeJsonResponse(ResponseInterface $response): array
     {
-        self::assertSame('application/json', $response->getHeaderLine('Content-Type'));
+        self::assertContains(
+            $response->getHeaderLine('Content-Type'),
+            ['application/json', 'application/problem+json'],
+        );
 
         $data = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);
         self::assertIsArray($data);
