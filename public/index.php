@@ -2,6 +2,14 @@
 
 declare(strict_types=1);
 
-require dirname(__DIR__) . '/config/bootstrap.php';
+use Psr\Container\ContainerInterface;
+use Slim\App;
 
-echo 'Hello....';
+/**
+ * Front controller: every HTTP request enters the application here.
+ */
+
+/** @var App<ContainerInterface> $app */
+$app = require dirname(__DIR__) . '/config/app.php';
+
+$app->run();
