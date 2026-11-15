@@ -5,16 +5,20 @@ declare(strict_types=1);
 namespace Makamay\StockFlow\Tests\Unit\Http;
 
 use Makamay\StockFlow\Http\Api\Error\HttpErrorHandler;
+use Monolog\Handler\TestHandler;
+use Monolog\Logger;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Slim\CallableResolver;
+use Slim\Exception\HttpNotFoundException;
 use Slim\Psr7\Factory\ResponseFactory;
 use Slim\Psr7\Factory\ServerRequestFactory;
 use Throwable;
 
 /**
- * Checks what the error handler reveals with and without debug mode.
+ * Checks what the error handler reveals with and without debug mode,
+ * and what it logs.
  */
 final class HttpErrorHandlerTest extends TestCase
 {
@@ -38,12 +42,40 @@ final class HttpErrorHandlerTest extends TestCase
         self::assertStringContainsString('"message":"Database password is wrong"', $body);
     }
 
-    private function handle(Throwable $exception, bool $displayErrorDetails): string
+    #[Test]
+    public function server_error_is_logged_with_the_exception(): void
     {
-        $handler = new HttpErrorHandler(new CallableResolver(), new ResponseFactory());
+        $exception = new RuntimeException('Database is down');
+        $logs = new TestHandler();
+
+        $this->handle($exception, displayErrorDetails: false, logs: $logs);
+
+        self::assertTrue($logs->hasErrorThatContains('Database is down'));
+        self::assertSame($exception, $logs->getRecords()[0]->context['exception']);
+    }
+
+    #[Test]
+    public function client_error_is_not_logged(): void
+    {
+        $request = (new ServerRequestFactory())->createServerRequest('GET', '/v1/missing');
+        $logs = new TestHandler();
+
+        $this->handle(new HttpNotFoundException($request), displayErrorDetails: false, logs: $logs);
+
+        self::assertSame([], $logs->getRecords());
+    }
+
+    /**
+     * Calls the handler like Slim's error middleware does. Logging is on
+     * only when a TestHandler is given to collect the log records.
+     */
+    private function handle(Throwable $exception, bool $displayErrorDetails, ?TestHandler $logs = null): string
+    {
+        $logger = $logs === null ? null : new Logger('test', [$logs]);
+        $handler = new HttpErrorHandler(new CallableResolver(), new ResponseFactory(), $logger);
         $request = (new ServerRequestFactory())->createServerRequest('GET', '/v1/anything');
 
-        $response = $handler($request, $exception, $displayErrorDetails, false, false);
+        $response = $handler($request, $exception, $displayErrorDetails, $logs !== null, false);
 
         self::assertSame('application/problem+json', $response->getHeaderLine('Content-Type'));
 

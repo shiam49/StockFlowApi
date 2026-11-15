@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+use Monolog\Level;
+
 /**
  * Application settings, built from environment variables.
  *
  * bootstrap.php has already validated the variables, so this file only
- * converts them to the right PHP types (int, bool) in one place.
+ * converts them to the right PHP types (int, bool, enum) in one place.
  */
 
 $env = static function (string $name): string {
@@ -19,10 +21,12 @@ $env = static function (string $name): string {
     return $value;
 };
 
+$debug = filter_var($env('APP_DEBUG'), FILTER_VALIDATE_BOOL);
+
 return [
     'app' => [
         'env' => $env('APP_ENV'),
-        'debug' => filter_var($env('APP_DEBUG'), FILTER_VALIDATE_BOOL),
+        'debug' => $debug,
     ],
     'db' => [
         'host' => $env('DB_HOST'),
@@ -34,5 +38,11 @@ return [
     'redis' => [
         'host' => $env('REDIS_HOST'),
         'port' => (int) $env('REDIS_PORT'),
+    ],
+    'logger' => [
+        'name' => 'stockflow',
+        'stream' => $env('LOG_STREAM'),
+        // Debug messages only in debug mode; otherwise "info" and above.
+        'level' => $debug ? Level::Debug : Level::Info,
     ],
 ];

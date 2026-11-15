@@ -20,7 +20,7 @@ $dotenv->safeLoad();
 // Fail fast with a clear message when configuration is missing or invalid.
 $dotenv->required('APP_ENV')->allowedValues(['dev', 'test', 'prod']);
 $dotenv->required('APP_DEBUG')->isBoolean();
-$dotenv->required(['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD', 'REDIS_HOST'])->notEmpty();
+$dotenv->required(['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD', 'REDIS_HOST', 'LOG_STREAM'])->notEmpty();
 $dotenv->required(['DB_PORT', 'REDIS_PORT'])->isInteger();
 
 // Build the container from the definitions in config/.

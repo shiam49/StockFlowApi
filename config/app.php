@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Makamay\StockFlow\Http\Api\Error\HttpErrorHandler;
 use Makamay\StockFlow\Http\Api\Middleware\RejectInvalidJsonMiddleware;
 use Psr\Container\ContainerInterface;
+use Psr\Log\LoggerInterface;
 use Slim\App;
 use Slim\Factory\AppFactory;
 
@@ -24,6 +25,9 @@ $app = AppFactory::createFromContainer($container);
 /** @var array{app: array{debug: bool}} $settings */
 $settings = $container->get('settings');
 
+/** @var LoggerInterface $logger */
+$logger = $container->get(LoggerInterface::class);
+
 // Register the routes from config/routes.php.
 /** @var callable(App<ContainerInterface>): void $routes */
 $routes = require __DIR__ . '/routes.php';
@@ -41,7 +45,7 @@ $app->addBodyParsingMiddleware();
 $app->addRoutingMiddleware();
 $errorMiddleware = $app->addErrorMiddleware($settings['app']['debug'], false, false);
 $errorMiddleware->setDefaultErrorHandler(
-    new HttpErrorHandler($app->getCallableResolver(), $app->getResponseFactory()),
+    new HttpErrorHandler($app->getCallableResolver(), $app->getResponseFactory(), $logger),
 );
 
 return $app;

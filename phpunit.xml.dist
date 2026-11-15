@@ -38,5 +38,9 @@
         <env name="DB_PASSWORD" value="secret"/>
         <env name="REDIS_HOST" value="redis"/>
         <env name="REDIS_PORT" value="6379"/>
+
+        <!-- Forced: tests never write logs to the console, even when
+             LOG_STREAM is set on the machine running them. -->
+        <env name="LOG_STREAM" value="php://memory" force="true"/>
     </php>
 </phpunit>

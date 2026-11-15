@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Makamay\StockFlow\Tests\Integration;
 
+use Monolog\Level;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
+use Psr\Log\LoggerInterface;
 
 /**
  * Checks that config/bootstrap.php builds a working container.
@@ -44,6 +46,20 @@ final class ContainerTest extends TestCase
                 'host' => 'redis',
                 'port' => 6379,
             ],
+            'logger' => [
+                'name' => 'stockflow',
+                'stream' => 'php://memory',
+                'level' => Level::Debug,
+            ],
         ], $container->get('settings'));
+    }
+
+    #[Test]
+    public function container_provides_a_psr_logger(): void
+    {
+        $container = require dirname(__DIR__, 2) . '/config/bootstrap.php';
+        self::assertInstanceOf(ContainerInterface::class, $container);
+
+        self::assertInstanceOf(LoggerInterface::class, $container->get(LoggerInterface::class));
     }
 }

@@ -15,9 +15,23 @@ use Slim\Handlers\ErrorHandler;
  *
  *     {"type": "about:blank", "title": "Not Found", "status": 404, "detail": "Not found."}
  *
+ * Logging (when logErrors is true in config/app.php): only server errors (5xx) are logged,
  */
 final class HttpErrorHandler extends ErrorHandler
 {
+    protected function writeToErrorLog(): void
+    {
+        if ($this->statusCode < 500) {
+            return;
+        }
+
+        $this->logger->error($this->exception->getMessage(), [
+            'exception' => $this->exception,
+            'method' => $this->request->getMethod(),
+            'uri' => (string) $this->request->getUri(),
+        ]);
+    }
+
     protected function respond(): ResponseInterface
     {
         $exception = $this->exception;
