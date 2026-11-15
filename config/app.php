@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Makamay\StockFlow\Http\Api\Error\HttpErrorHandler;
 use Makamay\StockFlow\Http\Api\Middleware\RejectInvalidJsonMiddleware;
+use Makamay\StockFlow\Http\Api\Middleware\RequestLoggingMiddleware;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Slim\App;
@@ -47,5 +48,9 @@ $errorMiddleware = $app->addErrorMiddleware($settings['app']['debug'], false, fa
 $errorMiddleware->setDefaultErrorHandler(
     new HttpErrorHandler($app->getCallableResolver(), $app->getResponseFactory(), $logger),
 );
+
+// Added last, so it runs first and also sees error responses: logs one line
+// per request and adds the X-Request-Id header.
+$app->add(RequestLoggingMiddleware::class);
 
 return $app;
