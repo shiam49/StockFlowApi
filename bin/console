@@ -1,0 +1,28 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use Doctrine\Migrations\DependencyFactory;
+use Doctrine\Migrations\Tools\Console\ConsoleRunner;
+use Psr\Container\ContainerInterface;
+use Symfony\Component\Console\Application;
+
+/**
+ * Command-line entry point.
+ * Run it inside Docker: docker compose run --rm app php bin/console <command>
+ */
+
+/** @var ContainerInterface $container */
+$container = require dirname(__DIR__) . '/config/bootstrap.php';
+
+/** @var DependencyFactory $dependencyFactory */
+$dependencyFactory = $container->get(DependencyFactory::class);
+
+$console = new Application('StockFlow');
+
+// Doctrine Migrations commands: migrations:status, migrations:diff,
+// migrations:migrate, migrations:generate and the others.
+ConsoleRunner::addCommands($console, $dependencyFactory);
+
+$console->run();

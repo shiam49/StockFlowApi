@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Makamay\StockFlow\Tests\Integration;
 
+use Doctrine\Migrations\DependencyFactory;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Mapping\Driver\XmlDriver;
 use Monolog\Level;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -61,5 +64,41 @@ final class ContainerTest extends TestCase
         self::assertInstanceOf(ContainerInterface::class, $container);
 
         self::assertInstanceOf(LoggerInterface::class, $container->get(LoggerInterface::class));
+    }
+
+    #[Test]
+    public function container_provides_a_doctrine_entity_manager_using_xml_mapping(): void
+    {
+        $container = require dirname(__DIR__, 2) . '/config/bootstrap.php';
+        self::assertInstanceOf(ContainerInterface::class, $container);
+
+        $entityManager = $container->get(EntityManagerInterface::class);
+        self::assertInstanceOf(EntityManagerInterface::class, $entityManager);
+
+        $configuration = $entityManager->getConfiguration();
+        self::assertInstanceOf(XmlDriver::class, $configuration->getMetadataDriverImpl());
+        self::assertTrue($configuration->isNativeLazyObjectsEnabled());
+
+        // Connection settings come from the db settings; no connection is opened here.
+        $params = $entityManager->getConnection()->getParams();
+        self::assertSame('mysql', $params['host'] ?? null);
+        self::assertSame(3306, $params['port'] ?? null);
+        self::assertSame('stockflow', $params['dbname'] ?? null);
+        self::assertSame('stockflow', $params['user'] ?? null);
+    }
+
+    #[Test]
+    public function container_provides_doctrine_migrations_reading_the_migrations_folder(): void
+    {
+        $container = require dirname(__DIR__, 2) . '/config/bootstrap.php';
+        self::assertInstanceOf(ContainerInterface::class, $container);
+
+        $dependencyFactory = $container->get(DependencyFactory::class);
+        self::assertInstanceOf(DependencyFactory::class, $dependencyFactory);
+
+        self::assertSame(
+            ['Makamay\\StockFlow\\Migrations' => dirname(__DIR__, 2) . '/migrations'],
+            $dependencyFactory->getConfiguration()->getMigrationDirectories(),
+        );
     }
 }

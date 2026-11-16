@@ -2,6 +2,13 @@
 
 declare(strict_types=1);
 
+use Doctrine\DBAL\DriverManager;
+use Doctrine\Migrations\Configuration\EntityManager\ExistingEntityManager;
+use Doctrine\Migrations\Configuration\Migration\PhpFile;
+use Doctrine\Migrations\DependencyFactory;
+use Doctrine\ORM\EntityManager;
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\ORMSetup;
 use Monolog\Formatter\LineFormatter;
 use Monolog\Handler\StreamHandler;
 use Monolog\Level;
@@ -36,5 +43,43 @@ return [
         $handler->setFormatter(new LineFormatter(ignoreEmptyContextAndExtra: true, includeStacktraces: true));
 
         return new Logger($settings['logger']['name'], [$handler]);
+    },
+
+    // Doctrine's EntityManager. Entities are mapped with XML files in
+    // src/Infrastructure/Doctrine/Mapping, so Domain classes stay plain PHP.
+    // Creating it opens no database connection; Doctrine connects on first use.
+    EntityManagerInterface::class => static function (ContainerInterface $container): EntityManagerInterface {
+        /** @var array{app: array{debug: bool}, db: array{host: string, port: int, name: string, user: string, password: string}} $settings */
+        $settings = $container->get('settings');
+
+        // In debug mode Doctrine caches the mapping only in memory,
+        // so changes to the XML files apply immediately.
+        $config = ORMSetup::createXMLMetadataConfig(
+            [dirname(__DIR__) . '/src/Infrastructure/Doctrine/Mapping'],
+            $settings['app']['debug'],
+        );
+        // Lazy loading uses PHP 8.4 native lazy objects instead of generated proxy classes.
+        $config->enableNativeLazyObjects(true);
+
+        $connection = DriverManager::getConnection([
+            'driver' => 'pdo_mysql',
+            'host' => $settings['db']['host'],
+            'port' => $settings['db']['port'],
+            'dbname' => $settings['db']['name'],
+            'user' => $settings['db']['user'],
+            'password' => $settings['db']['password'],
+            'charset' => 'utf8mb4',
+        ], $config);
+
+        return new EntityManager($connection, $config);
+    },
+
+    // Doctrine Migrations, used by the migrations:* commands in bin/console.
+    // It compares the XML mapping with the database for migrations:diff.
+    DependencyFactory::class => static function (EntityManagerInterface $entityManager): DependencyFactory {
+        return DependencyFactory::fromEntityManager(
+            new PhpFile(__DIR__ . '/migrations.php'),
+            new ExistingEntityManager($entityManager),
+        );
     },
 ];

@@ -1,7 +1,9 @@
 parameters:
     level: max
     paths:
+        - bin/console
         - config
+        - migrations
         - public
         - src
         - tests
