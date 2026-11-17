@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Makamay\StockFlow\Tests\Integration\Database;
+
+use Doctrine\ORM\EntityManagerInterface;
+use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
+
+/**
+ * Base class for tests that use the test database (DB_TEST_NAME).
+ *
+ * Each test runs inside a transaction that is rolled back afterwards,
+ * so no data is left behind for the next test.
+ */
+abstract class DatabaseTestCase extends TestCase
+{
+    protected EntityManagerInterface $entityManager;
+
+    protected function setUp(): void
+    {
+        /** @var ContainerInterface $container */
+        $container = require dirname(__DIR__, 3) . '/config/bootstrap.php';
+
+        /** @var EntityManagerInterface $entityManager */
+        $entityManager = $container->get(EntityManagerInterface::class);
+
+        $this->entityManager = $entityManager;
+        $this->entityManager->getConnection()->beginTransaction();
+    }
+
+    protected function tearDown(): void
+    {
+        $connection = $this->entityManager->getConnection();
+
+        if ($connection->isTransactionActive()) {
+            $connection->rollBack();
+        }
+
+        $this->entityManager->close();
+    }
+}

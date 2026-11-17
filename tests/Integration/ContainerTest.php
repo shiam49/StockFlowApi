@@ -33,6 +33,10 @@ final class ContainerTest extends TestCase
         $container = require dirname(__DIR__, 2) . '/config/bootstrap.php';
         self::assertInstanceOf(ContainerInterface::class, $container);
 
+        // In the test environment the database name is DB_TEST_NAME.
+        $testDatabaseName = $_ENV['DB_TEST_NAME'] ?? $_SERVER['DB_TEST_NAME'] ?? null;
+        self::assertIsString($testDatabaseName);
+
         self::assertSame([
             'app' => [
                 'env' => 'test',
@@ -41,7 +45,7 @@ final class ContainerTest extends TestCase
             'db' => [
                 'host' => 'mysql',
                 'port' => 3306,
-                'name' => 'stockflow',
+                'name' => $testDatabaseName,
                 'user' => 'stockflow',
                 'password' => 'secret',
             ],
@@ -81,9 +85,10 @@ final class ContainerTest extends TestCase
 
         // Connection settings come from the db settings; no connection is opened here.
         $params = $entityManager->getConnection()->getParams();
+        $testDatabaseName = $_ENV['DB_TEST_NAME'] ?? $_SERVER['DB_TEST_NAME'] ?? null;
         self::assertSame('mysql', $params['host'] ?? null);
         self::assertSame(3306, $params['port'] ?? null);
-        self::assertSame('stockflow', $params['dbname'] ?? null);
+        self::assertSame($testDatabaseName, $params['dbname'] ?? null);
         self::assertSame('stockflow', $params['user'] ?? null);
     }
 

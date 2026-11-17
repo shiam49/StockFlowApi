@@ -23,6 +23,17 @@ $env = static function (string $name): string {
 
 $debug = filter_var($env('APP_DEBUG'), FILTER_VALIDATE_BOOL);
 
+// Tests use their own database (DB_TEST_NAME), never the development data.
+$databaseName = $env('DB_NAME');
+
+if ($env('APP_ENV') === 'test') {
+    $databaseName = $env('DB_TEST_NAME');
+
+    if ($databaseName === $env('DB_NAME')) {
+        throw new RuntimeException('DB_TEST_NAME must not be the same as DB_NAME.');
+    }
+}
+
 return [
     'app' => [
         'env' => $env('APP_ENV'),
@@ -31,7 +42,7 @@ return [
     'db' => [
         'host' => $env('DB_HOST'),
         'port' => (int) $env('DB_PORT'),
-        'name' => $env('DB_NAME'),
+        'name' => $databaseName,
         'user' => $env('DB_USER'),
         'password' => $env('DB_PASSWORD'),
     ],

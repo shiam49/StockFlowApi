@@ -30,10 +30,13 @@ services:
       MYSQL_USER: ${DB_USER:-stockflow}
       MYSQL_PASSWORD: ${DB_PASSWORD:-secret}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root}
+      MYSQL_TEST_DATABASE: ${DB_TEST_NAME:-stockflow_test}
     ports:
       - "${DB_HOST_PORT:-3307}:3306"
     volumes:
       - mysql-data:/var/lib/mysql
+      # Scripts here run once, when the data volume is created.
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD:-root}"]
       interval: 5s

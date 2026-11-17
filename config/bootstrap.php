@@ -23,6 +23,11 @@ $dotenv->required('APP_DEBUG')->isBoolean();
 $dotenv->required(['DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASSWORD', 'REDIS_HOST', 'LOG_STREAM'])->notEmpty();
 $dotenv->required(['DB_PORT', 'REDIS_PORT'])->isInteger();
 
+// The test suite needs the name of its own database.
+if (($_ENV['APP_ENV'] ?? $_SERVER['APP_ENV'] ?? null) === 'test') {
+    $dotenv->required('DB_TEST_NAME')->notEmpty();
+}
+
 // Build the container from the definitions in config/.
 $containerBuilder = new ContainerBuilder();
 $containerBuilder->addDefinitions(__DIR__ . '/definitions.php');
