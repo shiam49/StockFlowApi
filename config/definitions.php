@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\Migrations\Configuration\EntityManager\ExistingEntityManager;
 use Doctrine\Migrations\Configuration\Migration\PhpFile;
@@ -9,6 +10,9 @@ use Doctrine\Migrations\DependencyFactory;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\ORMSetup;
+use Makamay\StockFlow\Http\Api\Action\HealthAction;
+use Makamay\StockFlow\Http\Api\Response\JsonResponseWriter;
+use Makamay\StockFlow\Infrastructure\Doctrine\DatabaseHealthCheck;
 use Monolog\Formatter\LineFormatter;
 use Monolog\Handler\StreamHandler;
 use Monolog\Level;
@@ -82,4 +86,13 @@ return [
             new ExistingEntityManager($entityManager),
         );
     },
+
+    // The database connection Doctrine uses, for code that runs plain SQL.
+    Connection::class => static fn(EntityManagerInterface $entityManager): Connection => $entityManager->getConnection(),
+
+    // GET /v1/health runs these checks; the keys are the names in the response.
+    HealthAction::class => static fn(JsonResponseWriter $json, DatabaseHealthCheck $database): HealthAction => new HealthAction(
+        $json,
+        ['database' => $database],
+    ),
 ];
