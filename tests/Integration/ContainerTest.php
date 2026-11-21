@@ -7,6 +7,8 @@ namespace Makamay\StockFlow\Tests\Integration;
 use Doctrine\Migrations\DependencyFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Mapping\Driver\XmlDriver;
+use Makamay\StockFlow\Application\Transaction\TransactionManager;
+use Makamay\StockFlow\Infrastructure\Doctrine\DoctrineTransactionManager;
 use Monolog\Level;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -105,5 +107,14 @@ final class ContainerTest extends TestCase
             ['Makamay\\StockFlow\\Migrations' => dirname(__DIR__, 2) . '/migrations'],
             $dependencyFactory->getConfiguration()->getMigrationDirectories(),
         );
+    }
+
+    #[Test]
+    public function container_provides_the_doctrine_transaction_manager(): void
+    {
+        $container = require dirname(__DIR__, 2) . '/config/bootstrap.php';
+        self::assertInstanceOf(ContainerInterface::class, $container);
+
+        self::assertInstanceOf(DoctrineTransactionManager::class, $container->get(TransactionManager::class));
     }
 }

@@ -10,9 +10,11 @@ use Doctrine\Migrations\DependencyFactory;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\ORMSetup;
+use Makamay\StockFlow\Application\Transaction\TransactionManager;
 use Makamay\StockFlow\Http\Api\Action\HealthAction;
 use Makamay\StockFlow\Http\Api\Response\JsonResponseWriter;
 use Makamay\StockFlow\Infrastructure\Doctrine\DatabaseHealthCheck;
+use Makamay\StockFlow\Infrastructure\Doctrine\DoctrineTransactionManager;
 use Monolog\Formatter\LineFormatter;
 use Monolog\Handler\StreamHandler;
 use Monolog\Level;
@@ -20,6 +22,8 @@ use Monolog\Logger;
 use Monolog\Processor\UidProcessor;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
+
+use function DI\get;
 
 /**
  * Container definitions for PHP-DI.
@@ -95,4 +99,6 @@ return [
         $json,
         ['database' => $database],
     ),
+
+    TransactionManager::class => get(DoctrineTransactionManager::class),
 ];
