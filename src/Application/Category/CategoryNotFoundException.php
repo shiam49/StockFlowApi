@@ -7,7 +7,7 @@ namespace Makamay\StockFlow\Application\Category;
 use Makamay\StockFlow\Domain\Category\CategoryId;
 use RuntimeException;
 
-final class CategoryNotFound extends RuntimeException
+final class CategoryNotFoundException extends RuntimeException
 {
     public static function withId(CategoryId $id): self
     {

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Makamay\StockFlow\Infrastructure\Doctrine;
 
 use Doctrine\ORM\EntityManagerInterface;
-use Makamay\StockFlow\Application\Category\CategoryNotFound;
+use Makamay\StockFlow\Application\Category\CategoryNotFoundException;
 use Makamay\StockFlow\Application\Category\CategoryRepositoryInterface;
 use Makamay\StockFlow\Domain\Category\Category;
 use Makamay\StockFlow\Domain\Category\CategoryId;
@@ -28,7 +28,7 @@ final readonly class CategoryRepository implements CategoryRepositoryInterface
     public function get(CategoryId $id): Category
     {
         return $this->entityManager->find(Category::class, $id->value)
-            ?? throw CategoryNotFound::withId($id);
+            ?? throw CategoryNotFoundException::withId($id);
     }
 
     public function existsWithName(string $name): bool

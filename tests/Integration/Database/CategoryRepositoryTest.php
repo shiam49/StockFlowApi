@@ -6,7 +6,7 @@ namespace Makamay\StockFlow\Tests\Integration\Database;
 
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Faker\Factory;
-use Makamay\StockFlow\Application\Category\CategoryNotFound;
+use Makamay\StockFlow\Application\Category\CategoryNotFoundException;
 use Makamay\StockFlow\Domain\Category\Category;
 use Makamay\StockFlow\Domain\Category\CategoryId;
 use Makamay\StockFlow\Infrastructure\Doctrine\CategoryRepository;
@@ -41,7 +41,7 @@ final class CategoryRepositoryTest extends DatabaseTestCase
     #[Test]
     public function get_throws_when_the_category_does_not_exist(): void
     {
-        $this->expectException(CategoryNotFound::class);
+        $this->expectException(CategoryNotFoundException::class);
 
         $this->repository->get(CategoryId::generate());
     }

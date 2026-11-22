@@ -15,7 +15,7 @@ interface CategoryRepositoryInterface
     public function save(Category $category): void;
 
     /**
-     * @throws CategoryNotFound
+     * @throws CategoryNotFoundException
      */
     public function get(CategoryId $id): Category;
 

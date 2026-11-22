@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <!-- Stored inside the owning entity's table; the entity sets the column prefix (e.g. price_). -->
+    <embeddable name="Makamay\StockFlow\Domain\Shared\Money">
+        <field name="amount" type="integer">
+            <options>
+                <option name="unsigned">true</option>
+            </options>
+        </field>
+
+        <field name="currency" type="string" length="3">
+            <options>
+                <option name="fixed">true</option>
+            </options>
+        </field>
+    </embeddable>
+</doctrine-mapping>

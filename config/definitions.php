@@ -11,12 +11,14 @@ use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\ORMSetup;
 use Makamay\StockFlow\Application\Category\CategoryRepositoryInterface;
+use Makamay\StockFlow\Application\Product\ProductRepositoryInterface;
 use Makamay\StockFlow\Application\Transaction\TransactionManager;
 use Makamay\StockFlow\Http\Api\Action\HealthAction;
 use Makamay\StockFlow\Http\Api\Response\JsonResponseWriter;
 use Makamay\StockFlow\Infrastructure\Doctrine\CategoryRepository;
 use Makamay\StockFlow\Infrastructure\Doctrine\DatabaseHealthCheck;
 use Makamay\StockFlow\Infrastructure\Doctrine\DoctrineTransactionManager;
+use Makamay\StockFlow\Infrastructure\Doctrine\ProductRepository;
 use Monolog\Formatter\LineFormatter;
 use Monolog\Handler\StreamHandler;
 use Monolog\Level;
@@ -104,4 +106,5 @@ return [
 
     TransactionManager::class => get(DoctrineTransactionManager::class),
     CategoryRepositoryInterface::class => get(CategoryRepository::class),
+    ProductRepositoryInterface::class => get(ProductRepository::class),
 ];
