@@ -30,6 +30,13 @@ abstract class DatabaseHttpTestCase extends HttpTestCase
     /** The app's database connection, for checking what was saved. */
     protected Connection $connection;
 
+    /**
+     * The app's EntityManager. All requests of a test share it (in
+     * production each request has its own), so after changing rows with
+     * plain SQL, call clear() to make the next request read them again.
+     */
+    protected EntityManagerInterface $entityManager;
+
     public static function setUpBeforeClass(): void
     {
         TestDatabase::resetSchemaOnce();
@@ -42,6 +49,7 @@ abstract class DatabaseHttpTestCase extends HttpTestCase
         /** @var EntityManagerInterface $entityManager */
         $entityManager = $this->app->getContainer()->get(EntityManagerInterface::class);
 
+        $this->entityManager = $entityManager;
         $this->connection = $entityManager->getConnection();
         $this->connection->beginTransaction();
     }

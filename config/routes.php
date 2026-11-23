@@ -6,6 +6,7 @@ use Makamay\StockFlow\Http\Api\Action\CreateCategoryAction;
 use Makamay\StockFlow\Http\Api\Action\CreateProductAction;
 use Makamay\StockFlow\Http\Api\Action\GetProductAction;
 use Makamay\StockFlow\Http\Api\Action\HealthAction;
+use Makamay\StockFlow\Http\Api\Action\ListProductsAction;
 use Slim\App;
 use Slim\Routing\RouteCollectorProxy;
 
@@ -18,6 +19,7 @@ return function (App $app): void {
     $app->group('/v1', function (RouteCollectorProxy $group): void {
         $group->get('/health', HealthAction::class);
         $group->post('/categories', CreateCategoryAction::class);
+        $group->get('/products', ListProductsAction::class);
         $group->post('/products', CreateProductAction::class);
         $group->get('/products/{id}', GetProductAction::class);
     });

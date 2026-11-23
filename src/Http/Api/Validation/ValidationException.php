@@ -17,16 +17,18 @@ final class ValidationException extends RuntimeException
      */
     private function __construct(
         private readonly array $errors,
+        string $message,
     ) {
-        parent::__construct('The request body is invalid.');
+        parent::__construct($message);
     }
 
     /**
      * @param array<string, list<string>> $errors messages per field
+     * @param string $message the problem's "detail", saying which part of the request is invalid
      */
-    public static function withErrors(array $errors): self
+    public static function withErrors(array $errors, string $message = 'The request body is invalid.'): self
     {
-        return new self($errors);
+        return new self($errors, $message);
     }
 
     /**

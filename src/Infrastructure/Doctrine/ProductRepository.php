@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Makamay\StockFlow\Infrastructure\Doctrine;
 
 use Doctrine\ORM\EntityManagerInterface;
+use Makamay\StockFlow\Application\Product\ProductFilter;
 use Makamay\StockFlow\Application\Product\ProductNotFoundException;
 use Makamay\StockFlow\Application\Product\ProductRepositoryInterface;
 use Makamay\StockFlow\Domain\Product\Product;
@@ -35,5 +36,21 @@ final readonly class ProductRepository implements ProductRepositoryInterface
     public function existsWithSku(Sku $sku): bool
     {
         return $this->entityManager->getRepository(Product::class)->count(['sku' => $sku->value]) > 0;
+    }
+
+    public function search(ProductFilter $filter): array
+    {
+        $criteria = [];
+
+        if ($filter->categoryId !== null) {
+            // An association is compared by the related entity's ID.
+            $criteria['category'] = $filter->categoryId->value;
+        }
+
+        if ($filter->active !== null) {
+            $criteria['active'] = $filter->active;
+        }
+
+        return $this->entityManager->getRepository(Product::class)->findBy($criteria, ['id' => 'ASC']);
     }
 }

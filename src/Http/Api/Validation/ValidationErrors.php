@@ -131,12 +131,57 @@ final class ValidationErrors
     }
 
     /**
+     * An optional text value, for example a query parameter.
+     *
+     * @return string|null the value as given, or null when it is missing or invalid
+     */
+    public function optionalString(mixed $value, string $field): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        if (!is_string($value)) {
+            $this->add($field, 'This field must be a string.');
+
+            return null;
+        }
+
+        return $value;
+    }
+
+    /**
+     * An optional yes/no value written as the text "true" or "false", as
+     * in query parameters (?active=true). Other spellings are rejected.
+     *
+     * @return bool|null the value, or null when it is missing or invalid
+     */
+    public function optionalBooleanText(mixed $value, string $field): ?bool
+    {
+        return match ($this->optionalString($value, $field)) {
+            null => null,
+            'true' => true,
+            'false' => false,
+            default => $this->invalidBooleanText($field),
+        };
+    }
+
+    /**
+     * @param string $message the problem's "detail", saying which part of the request is invalid
+     *
      * @throws ValidationException when any error was collected
      */
-    public function throwIfAny(): void
+    public function throwIfAny(string $message = 'The request body is invalid.'): void
     {
         if ($this->errors !== []) {
-            throw ValidationException::withErrors($this->errors);
+            throw ValidationException::withErrors($this->errors, $message);
         }
+    }
+
+    private function invalidBooleanText(string $field): null
+    {
+        $this->add($field, 'This field must be "true" or "false".');
+
+        return null;
     }
 }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Makamay\StockFlow\Tests\Unit\Application\Product;
 
+use Makamay\StockFlow\Application\Product\ProductFilter;
 use Makamay\StockFlow\Application\Product\ProductNotFoundException;
 use Makamay\StockFlow\Application\Product\ProductRepositoryInterface;
 use Makamay\StockFlow\Domain\Product\Product;
@@ -43,5 +44,17 @@ final class InMemoryProductRepository implements ProductRepositoryInterface
         }
 
         return false;
+    }
+
+    public function search(ProductFilter $filter): array
+    {
+        $found = array_filter(
+            $this->saved,
+            static fn(Product $product): bool => ($filter->categoryId === null || $product->category()->id()->value === $filter->categoryId->value)
+                && ($filter->active === null || $product->isActive() === $filter->active),
+        );
+        usort($found, static fn(Product $a, Product $b): int => $a->id()->value <=> $b->id()->value);
+
+        return $found;
     }
 }

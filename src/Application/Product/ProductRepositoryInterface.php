@@ -22,4 +22,12 @@ interface ProductRepositoryInterface
     public function get(ProductId $id): Product;
 
     public function existsWithSku(Sku $sku): bool;
+
+    /**
+     * The products that match the filter, oldest first (UUID v7 IDs are
+     * ordered by creation time).
+     *
+     * @return list<Product>
+     */
+    public function search(ProductFilter $filter): array;
 }
