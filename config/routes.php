@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Makamay\StockFlow\Http\Api\Action\CreateCategoryAction;
 use Makamay\StockFlow\Http\Api\Action\HealthAction;
 use Slim\App;
 use Slim\Routing\RouteCollectorProxy;
@@ -14,5 +15,6 @@ return function (App $app): void {
     // REST API version 1
     $app->group('/v1', function (RouteCollectorProxy $group): void {
         $group->get('/health', HealthAction::class);
+        $group->post('/categories', CreateCategoryAction::class);
     });
 };

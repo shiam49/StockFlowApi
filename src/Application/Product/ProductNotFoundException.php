@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Makamay\StockFlow\Application\Product;
 
+use Makamay\StockFlow\Application\Exception\NotFoundException;
 use Makamay\StockFlow\Domain\Product\ProductId;
-use RuntimeException;
 
-final class ProductNotFoundException extends RuntimeException
+final class ProductNotFoundException extends NotFoundException
 {
     public static function withId(ProductId $id): self
     {
