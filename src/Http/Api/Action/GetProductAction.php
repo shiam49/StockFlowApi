@@ -4,10 +4,9 @@ declare(strict_types=1);
 
 namespace Makamay\StockFlow\Http\Api\Action;
 
-use InvalidArgumentException;
 use Makamay\StockFlow\Application\Product\ProductNotFoundException;
 use Makamay\StockFlow\Application\Product\ProductRepositoryInterface;
-use Makamay\StockFlow\Domain\Product\ProductId;
+use Makamay\StockFlow\Http\Api\Request\ProductIdFromPath;
 use Makamay\StockFlow\Http\Api\Response\JsonResponseWriter;
 use Makamay\StockFlow\Http\Api\Response\ProductResponse;
 use Psr\Http\Message\ResponseInterface;
@@ -17,8 +16,11 @@ use Slim\Exception\HttpNotFoundException;
 /**
  * GET /v1/products/{id}: 200 with the product (same shape as POST returns).
  *
- * 404 when no product has that ID, including IDs that are not UUIDs:
- * no product can have such an ID, so the client gets the same answer.
+ * 404 when no product has that ID, including IDs that are not UUIDs
+ * (see ProductIdFromPath).
+ *
+ * Reads through the repository directly: there is no business rule and no
+ * write, so a separate use case class would only pass the call on.
  */
 final readonly class GetProductAction
 {
@@ -35,15 +37,7 @@ final readonly class GetProductAction
      */
     public function __invoke(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
     {
-        $id = $args['id'] ?? '';
-
-        try {
-            $productId = ProductId::fromString($id);
-        } catch (InvalidArgumentException) {
-            throw new HttpNotFoundException($request, sprintf('Product "%s" was not found.', $id));
-        }
-
-        $product = $this->products->get($productId);
+        $product = $this->products->get(ProductIdFromPath::read($request, $args));
 
         return $this->json->write($response, ProductResponse::fromProduct($product));
     }

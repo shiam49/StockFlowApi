@@ -9,7 +9,6 @@ use Makamay\StockFlow\Domain\Category\Category;
 use Makamay\StockFlow\Domain\Shared\Money;
 
 /**
- *
  * Plain PHP: the Doctrine mapping lives in
  * src/Infrastructure/Doctrine/Mapping/Makamay.StockFlow.Domain.Product.Product.dcm.xml.
  */
@@ -19,15 +18,16 @@ final class Product
 
     // ID and SKU are stored as strings so Doctrine can map them with
     // built-in types; id() and sku() return them as value objects.
+    // Both never change: the SKU identifies the product in stock and orders.
     private readonly string $id;
 
     private readonly string $sku;
 
-    private readonly string $name;
+    private string $name;
 
-    private readonly Money $price;
+    private Money $price;
 
-    private readonly Category $category;
+    private Category $category;
 
     private readonly bool $active;
 
@@ -36,25 +36,30 @@ final class Product
      */
     public function __construct(ProductId $id, Sku $sku, string $name, Money $price, Category $category)
     {
-        $name = trim($name);
-
-        if ($name === '') {
-            throw new InvalidArgumentException('The product name must not be empty.');
-        }
-
-        if (mb_strlen($name) > self::NAME_MAX_LENGTH) {
-            throw new InvalidArgumentException(sprintf(
-                'The product name must not be longer than %d characters.',
-                self::NAME_MAX_LENGTH,
-            ));
-        }
-
         $this->id = $id->value;
         $this->sku = $sku->value;
-        $this->name = $name;
+        $this->name = self::validName($name);
         $this->price = $price;
         $this->category = $category;
         $this->active = true;
+    }
+
+    /**
+     * @throws InvalidArgumentException when the name is empty or too long
+     */
+    public function rename(string $name): void
+    {
+        $this->name = self::validName($name);
+    }
+
+    public function changePrice(Money $price): void
+    {
+        $this->price = $price;
+    }
+
+    public function moveToCategory(Category $category): void
+    {
+        $this->category = $category;
     }
 
     public function id(): ProductId
@@ -85,5 +90,28 @@ final class Product
     public function isActive(): bool
     {
         return $this->active;
+    }
+
+    /**
+     * @return string the trimmed name
+     *
+     * @throws InvalidArgumentException when the name is empty or too long
+     */
+    private static function validName(string $name): string
+    {
+        $name = trim($name);
+
+        if ($name === '') {
+            throw new InvalidArgumentException('The product name must not be empty.');
+        }
+
+        if (mb_strlen($name) > self::NAME_MAX_LENGTH) {
+            throw new InvalidArgumentException(sprintf(
+                'The product name must not be longer than %d characters.',
+                self::NAME_MAX_LENGTH,
+            ));
+        }
+
+        return $name;
     }
 }

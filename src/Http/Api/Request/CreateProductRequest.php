@@ -16,11 +16,14 @@ use Makamay\StockFlow\Http\Api\Validation\ValidationException;
  *
  *     {"sku": "TSH-BLK-M", "name": "Black T-shirt, size M",
  *      "price": {"amount": 1999, "currency": "EUR"}, "categoryId": "<uuid>"}
+ *
+ * The price amount is in minor units (cents). The values are turned into
+ * Domain value objects; their own rules (SKU format, currency code, UUID)
+ * are reported as field errors.
  */
 final readonly class CreateProductRequest
 {
-    // The price_amount column is INT UNSIGNED.
-    public const int MAX_PRICE_AMOUNT = 4_294_967_295;
+    public const int MAX_PRICE_AMOUNT = ValidationErrors::MAX_MONEY_AMOUNT;
 
     private function __construct(
         public Sku $sku,
@@ -45,16 +48,7 @@ final readonly class CreateProductRequest
 
         $name = $errors->requiredString($body['name'] ?? null, 'name', Product::NAME_MAX_LENGTH);
 
-        $price = $errors->requiredObject($body['price'] ?? null, 'price');
-        $amount = 0;
-        $currency = '';
-
-        // Without a price object, its fields would only repeat the same problem.
-        if (!$errors->has('price')) {
-            $amount = $errors->requiredInteger($price['amount'] ?? null, 'price.amount', 0, self::MAX_PRICE_AMOUNT);
-            $currency = $errors->requiredString($price['currency'] ?? null, 'price.currency', 3);
-            $errors->check('price.currency', static fn() => new Money(0, $currency));
-        }
+        $price = $errors->requiredMoney($body['price'] ?? null, 'price');
 
         $categoryId = $errors->requiredString($body['categoryId'] ?? null, 'categoryId', 36);
         $errors->check('categoryId', static fn() => CategoryId::fromString($categoryId));
@@ -64,7 +58,7 @@ final readonly class CreateProductRequest
         return new self(
             Sku::fromString($sku),
             $name,
-            new Money($amount, $currency),
+            $price,
             CategoryId::fromString($categoryId),
         );
     }

@@ -73,6 +73,32 @@ final class ProductTest extends TestCase
         yield 'too long' => [str_repeat('a', Product::NAME_MAX_LENGTH + 1)];
     }
 
+    #[Test]
+    public function rename_trims_and_checks_the_new_name_like_the_constructor(): void
+    {
+        $product = self::productNamed('Black T-shirt');
+
+        $product->rename("  Black T-shirt, size M \n");
+        self::assertSame('Black T-shirt, size M', $product->name());
+
+        $this->expectException(InvalidArgumentException::class);
+        $product->rename('   ');
+    }
+
+    #[Test]
+    public function change_price_and_move_to_category_replace_them(): void
+    {
+        $product = self::productNamed('Black T-shirt');
+        $price = new Money(1499, 'EUR');
+        $category = new Category(CategoryId::generate(), 'Sale');
+
+        $product->changePrice($price);
+        $product->moveToCategory($category);
+
+        self::assertSame($price, $product->price());
+        self::assertSame($category, $product->category());
+    }
+
     private static function productNamed(string $name): Product
     {
         return new Product(ProductId::generate(), Sku::fromString('TSH-BLK-M'), $name, new Money(1999, 'EUR'), self::category());

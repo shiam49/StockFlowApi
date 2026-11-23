@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Makamay\StockFlow\Http\Api\Validation;
 
 use InvalidArgumentException;
+use Makamay\StockFlow\Domain\Shared\Money;
 
 /**
  * Collects validation errors per field while a request DTO reads the body,
@@ -17,6 +18,9 @@ use InvalidArgumentException;
  */
 final class ValidationErrors
 {
+    // Money amounts are stored in INT UNSIGNED columns.
+    public const int MAX_MONEY_AMOUNT = 4_294_967_295;
+
     /** @var array<string, list<string>> */
     private array $errors = [];
 
@@ -107,6 +111,34 @@ final class ValidationErrors
         }
 
         return $value;
+    }
+
+    /**
+     * A required amount of money: {"amount": <whole number of cents>,
+     * "currency": "EUR"}. Errors are reported for the object itself or,
+     * when it is an object, for "<field>.amount" and "<field>.currency".
+     *
+     * @return Money the value, or 0 XXX (ISO 4217's "no currency") when it is invalid
+     */
+    public function requiredMoney(mixed $value, string $field): Money
+    {
+        $placeholder = new Money(0, 'XXX');
+        $money = $this->requiredObject($value, $field);
+
+        // Without an object, its fields would only repeat the same problem.
+        if ($this->has($field)) {
+            return $placeholder;
+        }
+
+        $amount = $this->requiredInteger($money['amount'] ?? null, $field . '.amount', 0, self::MAX_MONEY_AMOUNT);
+        $currency = $this->requiredString($money['currency'] ?? null, $field . '.currency', 3);
+        $this->check($field . '.currency', static fn() => new Money(0, $currency));
+
+        if ($this->has($field . '.amount') || $this->has($field . '.currency')) {
+            return $placeholder;
+        }
+
+        return new Money($amount, $currency);
     }
 
     /**
