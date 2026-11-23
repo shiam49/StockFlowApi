@@ -151,6 +151,37 @@ final class ValidationErrors
     }
 
     /**
+     * An optional whole number written as text, as in query parameters
+     * (?limit=50), between $min and $max.
+     *
+     * @return int|null the value, or null when it is missing or invalid
+     */
+    public function optionalIntegerText(mixed $value, string $field, int $min, int $max): ?int
+    {
+        $text = $this->optionalString($value, $field);
+
+        if ($text === null) {
+            return null;
+        }
+
+        if (preg_match('/^\d+$/', $text) !== 1) {
+            $this->add($field, 'This field must be a whole number.');
+
+            return null;
+        }
+
+        $number = (int) $text;
+
+        if ($number < $min || $number > $max) {
+            $this->add($field, sprintf('This field must be between %d and %d.', $min, $max));
+
+            return null;
+        }
+
+        return $number;
+    }
+
+    /**
      * An optional yes/no value written as the text "true" or "false", as
      * in query parameters (?active=true). Other spellings are rejected.
      *

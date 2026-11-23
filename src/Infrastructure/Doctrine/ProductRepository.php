@@ -38,19 +38,34 @@ final readonly class ProductRepository implements ProductRepositoryInterface
         return $this->entityManager->getRepository(Product::class)->count(['sku' => $sku->value]) > 0;
     }
 
-    public function search(ProductFilter $filter): array
+    public function search(ProductFilter $filter, int $limit, ?ProductId $after = null): array
     {
-        $criteria = [];
+        $query = $this->entityManager->createQueryBuilder()
+            ->select('product')
+            ->from(Product::class, 'product')
+            ->orderBy('product.id', 'ASC')
+            ->setMaxResults($limit);
 
         if ($filter->categoryId !== null) {
-            // An association is compared by the related entity's ID.
-            $criteria['category'] = $filter->categoryId->value;
+            $query->andWhere('IDENTITY(product.category) = :categoryId')
+                ->setParameter('categoryId', $filter->categoryId->value);
         }
 
         if ($filter->active !== null) {
-            $criteria['active'] = $filter->active;
+            $query->andWhere('product.active = :active')
+                ->setParameter('active', $filter->active);
         }
 
-        return $this->entityManager->getRepository(Product::class)->findBy($criteria, ['id' => 'ASC']);
+        // Keyset pagination: continue after the last product of the previous
+        // page. Uses the primary key index, so every page is equally fast.
+        if ($after !== null) {
+            $query->andWhere('product.id > :after')
+                ->setParameter('after', $after->value);
+        }
+
+        /** @var list<Product> $products */
+        $products = $query->getQuery()->getResult();
+
+        return $products;
     }
 }

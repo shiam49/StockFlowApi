@@ -24,10 +24,13 @@ interface ProductRepositoryInterface
     public function existsWithSku(Sku $sku): bool;
 
     /**
-     * The products that match the filter, oldest first (UUID v7 IDs are
-     * ordered by creation time).
+     * At most $limit products that match the filter, oldest first (UUID v7
+     * IDs are ordered by creation time). With $after, only products created
+     * after that one: the next page of a list.
+     *
+     * @param positive-int $limit
      *
      * @return list<Product>
      */
-    public function search(ProductFilter $filter): array;
+    public function search(ProductFilter $filter, int $limit, ?ProductId $after = null): array;
 }

@@ -46,9 +46,46 @@ final class ListProductsActionTest extends TestCase
 
         self::assertSame(200, $response->getStatusCode());
         self::assertSame(
-            ['data' => [ProductResponse::fromProduct($shirt), ProductResponse::fromProduct($socks)]],
+            ['data' => [ProductResponse::fromProduct($shirt), ProductResponse::fromProduct($socks)], 'nextCursor' => null],
             json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR),
         );
+    }
+
+    #[Test]
+    public function it_returns_one_page_and_a_cursor_for_the_next(): void
+    {
+        $category = new Category(CategoryId::generate(), 'Clothing');
+        $products = new InMemoryProductRepository();
+        $all = [];
+        foreach (['AAA-1', 'BBB-2', 'CCC-3'] as $sku) {
+            $all[] = self::product($sku, $category);
+        }
+        foreach ($all as $product) {
+            $products->save($product);
+        }
+        $action = new ListProductsAction(new JsonResponseWriter(), $products);
+
+        $first = self::call($action, ['limit' => '2']);
+        self::assertSame([ProductResponse::fromProduct($all[0]), ProductResponse::fromProduct($all[1])], $first['data'] ?? null);
+        $nextCursor = $first['nextCursor'] ?? null;
+        self::assertIsString($nextCursor);
+
+        $second = self::call($action, ['limit' => '2', 'cursor' => $nextCursor]);
+        self::assertSame(['data' => [ProductResponse::fromProduct($all[2])], 'nextCursor' => null], $second);
+    }
+
+    /**
+     * @param array<string, string> $query
+     *
+     * @return array<mixed> the decoded response body
+     */
+    private static function call(ListProductsAction $action, array $query): array
+    {
+        $request = (new ServerRequestFactory())->createServerRequest('GET', '/v1/products')->withQueryParams($query);
+        $body = json_decode((string) $action($request, (new ResponseFactory())->createResponse())->getBody(), true, flags: JSON_THROW_ON_ERROR);
+        self::assertIsArray($body);
+
+        return $body;
     }
 
     private static function product(string $sku, Category $category): Product

@@ -46,15 +46,16 @@ final class InMemoryProductRepository implements ProductRepositoryInterface
         return false;
     }
 
-    public function search(ProductFilter $filter): array
+    public function search(ProductFilter $filter, int $limit, ?ProductId $after = null): array
     {
         $found = array_filter(
             $this->saved,
             static fn(Product $product): bool => ($filter->categoryId === null || $product->category()->id()->value === $filter->categoryId->value)
-                && ($filter->active === null || $product->isActive() === $filter->active),
+                && ($filter->active === null || $product->isActive() === $filter->active)
+                && ($after === null || $product->id()->value > $after->value),
         );
         usort($found, static fn(Product $a, Product $b): int => $a->id()->value <=> $b->id()->value);
 
-        return $found;
+        return array_slice($found, 0, $limit);
     }
 }

@@ -18,7 +18,7 @@ final class ListProductsTest extends DatabaseHttpTestCase
         $shirt = $this->createProduct('TSH-BLK-M', $clothing);
         $socks = $this->createProduct('SCK-WHT-L', $clothing);
 
-        self::assertSame(['data' => [$shirt, $socks]], $this->list(''));
+        self::assertSame(['data' => [$shirt, $socks], 'nextCursor' => null], $this->list(''));
     }
 
     #[Test]
@@ -35,16 +35,59 @@ final class ListProductsTest extends DatabaseHttpTestCase
         $this->entityManager->clear();
         $socks['active'] = false;
 
-        self::assertSame(['data' => [$shirt, $socks]], $this->list('?categoryId=' . $clothing));
-        self::assertSame(['data' => [$shirt, $pen]], $this->list('?active=true'));
-        self::assertSame(['data' => [$socks]], $this->list('?active=false'));
-        self::assertSame(['data' => [$shirt]], $this->list('?categoryId=' . $clothing . '&active=true'));
+        self::assertSame(['data' => [$shirt, $socks], 'nextCursor' => null], $this->list('?categoryId=' . $clothing));
+        self::assertSame(['data' => [$shirt, $pen], 'nextCursor' => null], $this->list('?active=true'));
+        self::assertSame(['data' => [$socks], 'nextCursor' => null], $this->list('?active=false'));
+        self::assertSame(['data' => [$shirt], 'nextCursor' => null], $this->list('?categoryId=' . $clothing . '&active=true'));
     }
 
     #[Test]
     public function an_empty_result_is_an_empty_data_array(): void
     {
-        self::assertSame(['data' => []], $this->list('?active=false'));
+        self::assertSame(['data' => [], 'nextCursor' => null], $this->list('?active=false'));
+    }
+
+    #[Test]
+    public function it_pages_through_the_products_with_the_cursor(): void
+    {
+        $category = $this->createCategory('Clothing');
+        $products = [];
+        foreach (['AAA-1', 'BBB-2', 'CCC-3', 'DDD-4', 'EEE-5'] as $sku) {
+            $products[] = $this->createProduct($sku, $category);
+        }
+
+        $pages = [];
+        $query = '?limit=2';
+        do {
+            $page = $this->list($query);
+            $pages[] = $page['data'] ?? null;
+            $nextCursor = $page['nextCursor'] ?? null;
+            $query = '?limit=2&cursor=' . (is_string($nextCursor) ? $nextCursor : '');
+        } while ($nextCursor !== null && count($pages) < 10);
+
+        self::assertSame([[$products[0], $products[1]], [$products[2], $products[3]], [$products[4]]], $pages);
+    }
+
+    #[Test]
+    public function a_full_last_page_has_no_next_cursor(): void
+    {
+        $category = $this->createCategory('Clothing');
+        $shirt = $this->createProduct('TSH-BLK-M', $category);
+        $socks = $this->createProduct('SCK-WHT-L', $category);
+
+        self::assertSame(['data' => [$shirt, $socks], 'nextCursor' => null], $this->list('?limit=2'));
+    }
+
+    #[Test]
+    public function invalid_limit_and_cursor_return_422(): void
+    {
+        $response = $this->app->handle($this->createRequest('GET', '/v1/products?limit=500&cursor=abc'));
+
+        self::assertSame(422, $response->getStatusCode());
+        self::assertSame([
+            'limit' => ['This field must be between 1 and 100.'],
+            'cursor' => ['This cursor is invalid.'],
+        ], $this->decodeJsonResponse($response)['errors'] ?? null);
     }
 
     #[Test]
