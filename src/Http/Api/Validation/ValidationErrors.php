@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace Makamay\StockFlow\Http\Api\Validation;
 
+use InvalidArgumentException;
+
 /**
  * Collects validation errors per field while a request DTO reads the body,
  * so the client gets all problems in one response instead of one at a time.
+ * Fields inside objects are named with a dot, for example "price.amount".
  *
- * The read methods return a placeholder value when a field is invalid;
- * call throwIfAny() before using the values.
+ * The read methods take the raw value ($body['name'] ?? null) and return a
+ * placeholder ('' or 0 or []) when it is invalid; call throwIfAny() before
+ * using the values.
  */
 final class ValidationErrors
 {
@@ -21,17 +25,18 @@ final class ValidationErrors
         $this->errors[$field][] = $message;
     }
 
-    /**
-     * Reads a required text field and trims it.
-     *
-     * @param array<mixed> $body the decoded JSON body
-     *
-     * @return string the trimmed value, or '' when the field is invalid
-     */
-    public function requiredString(array $body, string $field, int $maxLength): string
+    public function has(string $field): bool
     {
-        $value = $body[$field] ?? null;
+        return isset($this->errors[$field]);
+    }
 
+    /**
+     * A required text value, trimmed.
+     *
+     * @return string the trimmed value, or '' when it is invalid
+     */
+    public function requiredString(mixed $value, string $field, int $maxLength): string
+    {
         if ($value === null) {
             $this->add($field, 'This field is required.');
 
@@ -53,6 +58,76 @@ final class ValidationErrors
         }
 
         return $value;
+    }
+
+    /**
+     * A required whole number between $min and $max. JSON numbers with a
+     * decimal point (19.99, 1999.0) are rejected.
+     *
+     * @return int the value, or 0 when it is invalid
+     */
+    public function requiredInteger(mixed $value, string $field, int $min, int $max): int
+    {
+        if ($value === null) {
+            $this->add($field, 'This field is required.');
+
+            return 0;
+        }
+
+        if (!is_int($value)) {
+            $this->add($field, 'This field must be a whole number.');
+
+            return 0;
+        }
+
+        if ($value < $min || $value > $max) {
+            $this->add($field, sprintf('This field must be between %d and %d.', $min, $max));
+        }
+
+        return $value;
+    }
+
+    /**
+     * A required JSON object, whose fields are then read one by one.
+     *
+     * @return array<mixed> the decoded object, or [] when it is invalid
+     */
+    public function requiredObject(mixed $value, string $field): array
+    {
+        if ($value === null) {
+            $this->add($field, 'This field is required.');
+
+            return [];
+        }
+
+        if (!is_array($value)) {
+            $this->add($field, 'This field must be an object.');
+
+            return [];
+        }
+
+        return $value;
+    }
+
+    /**
+     * Checks a value with a Domain value object: runs $create and records
+     * its InvalidArgumentException message as the field's error. Skipped
+     * when the field already has an error, so the client sees one clear
+     * message instead of two for the same problem.
+     *
+     * @param callable(): mixed $create
+     */
+    public function check(string $field, callable $create): void
+    {
+        if ($this->has($field)) {
+            return;
+        }
+
+        try {
+            $create();
+        } catch (InvalidArgumentException $exception) {
+            $this->add($field, $exception->getMessage());
+        }
     }
 
     /**

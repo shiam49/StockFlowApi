@@ -28,7 +28,7 @@ final readonly class CreateCategoryRequest
         $body = is_array($body) ? $body : [];
 
         $errors = new ValidationErrors();
-        $name = $errors->requiredString($body, 'name', Category::NAME_MAX_LENGTH);
+        $name = $errors->requiredString($body['name'] ?? null, 'name', Category::NAME_MAX_LENGTH);
         $errors->throwIfAny();
 
         return new self($name);
