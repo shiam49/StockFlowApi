@@ -29,7 +29,7 @@ final class Product
 
     private Category $category;
 
-    private readonly bool $active;
+    private bool $active;
 
     /**
      * @throws InvalidArgumentException when the name is empty or too long
@@ -60,6 +60,23 @@ final class Product
     public function moveToCategory(Category $category): void
     {
         $this->category = $category;
+    }
+
+    /**
+     * Takes the product out of the range: it stays stored (stock and orders
+     * still refer to it) but is marked inactive. Doing it twice changes nothing.
+     */
+    public function deactivate(): void
+    {
+        $this->active = false;
+    }
+
+    /**
+     * Brings a deactivated product back. Doing it twice changes nothing.
+     */
+    public function activate(): void
+    {
+        $this->active = true;
     }
 
     public function id(): ProductId
