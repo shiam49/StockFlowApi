@@ -37,6 +37,7 @@ final readonly class CreateProductAction
             throw ValidationException::withErrors(['categoryId' => ['This category does not exist.']]);
         }
 
-        return $this->json->write($response, ProductResponse::fromProduct($product), 201);
+        return $this->json->write($response, ProductResponse::fromProduct($product), 201)
+            ->withHeader('Location', '/v1/products/' . $product->id()->value);
     }
 }

@@ -30,6 +30,7 @@ final class CreateProductTest extends DatabaseHttpTestCase
 
         $id = $data['id'] ?? null;
         self::assertIsString($id);
+        self::assertSame('/v1/products/' . $id, $response->getHeaderLine('Location'));
         unset($data['id']);
         self::assertSame([
             'sku' => 'TSH-BLK-M',
