@@ -34,6 +34,19 @@ final class UpdateProductTest extends DatabaseHttpTestCase
     }
 
     #[Test]
+    public function a_read_after_an_update_returns_the_new_data_not_the_cached_one(): void
+    {
+        $id = self::idOf($this->createProduct());
+        $this->app->handle($this->createRequest('GET', '/v1/products/' . $id)); // fills the cache
+
+        $updated = $this->patch($id, ['name' => 'Black T-shirt (new)']);
+        $response = $this->app->handle($this->createRequest('GET', '/v1/products/' . $id));
+
+        self::assertSame('Black T-shirt (new)', $this->decodeJsonResponse($response)['name'] ?? null);
+        self::assertSame($updated['body'], $this->decodeJsonResponse($response));
+    }
+
+    #[Test]
     public function it_renames_and_moves_the_product_to_another_category(): void
     {
         $id = self::idOf($this->createProduct());

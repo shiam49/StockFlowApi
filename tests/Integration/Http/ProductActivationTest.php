@@ -52,4 +52,19 @@ final class ProductActivationTest extends DatabaseHttpTestCase
         self::assertSame(404, $response->getStatusCode());
         self::assertSame(sprintf('Product "%s" was not found.', $id), $this->decodeJsonResponse($response)['detail'] ?? null);
     }
+
+    #[Test]
+    public function reads_after_deleting_and_activating_return_the_new_state_not_the_cached_one(): void
+    {
+        $id = self::idOf($this->createProduct());
+        $this->app->handle($this->createRequest('GET', '/v1/products/' . $id)); // fills the cache
+
+        $this->app->handle($this->createRequest('DELETE', '/v1/products/' . $id));
+        $afterDelete = $this->app->handle($this->createRequest('GET', '/v1/products/' . $id));
+        self::assertFalse($this->decodeJsonResponse($afterDelete)['active'] ?? null);
+
+        $this->app->handle($this->createRequest('POST', '/v1/products/' . $id . '/activate'));
+        $afterActivate = $this->app->handle($this->createRequest('GET', '/v1/products/' . $id));
+        self::assertTrue($this->decodeJsonResponse($afterActivate)['active'] ?? null);
+    }
 }

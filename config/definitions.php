@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Doctrine\Common\EventManager;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\Migrations\Configuration\EntityManager\ExistingEntityManager;
@@ -9,6 +10,7 @@ use Doctrine\Migrations\Configuration\Migration\PhpFile;
 use Doctrine\Migrations\DependencyFactory;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Events;
 use Doctrine\ORM\ORMSetup;
 use Makamay\StockFlow\Application\Cache\CacheInterface;
 use Makamay\StockFlow\Application\Category\CategoryRepositoryInterface;
@@ -22,8 +24,10 @@ use Makamay\StockFlow\Http\Api\Response\JsonResponseWriter;
 use Makamay\StockFlow\Infrastructure\Doctrine\CategoryRepository;
 use Makamay\StockFlow\Infrastructure\Doctrine\DatabaseHealthCheck;
 use Makamay\StockFlow\Infrastructure\Doctrine\DoctrineTransactionManager;
+use Makamay\StockFlow\Infrastructure\Doctrine\ProductCacheInvalidator;
 use Makamay\StockFlow\Infrastructure\Doctrine\ProductRepository;
 use Makamay\StockFlow\Infrastructure\Redis\RedisCache;
+use Makamay\StockFlow\Infrastructure\Redis\RedisHealthCheck;
 use Monolog\Formatter\LineFormatter;
 use Monolog\Handler\StreamHandler;
 use Monolog\Level;
@@ -54,20 +58,20 @@ return [
 
     // The application logger. Code depends on the PSR-3 LoggerInterface,
     // so Monolog could be swapped without touching it.
-    LoggerInterface::class => static function (ContainerInterface $container): LoggerInterface {
+    LoggerInterface::class => static function (ContainerInterface $container, UidProcessor $uidProcessor): LoggerInterface {
         /** @var array{logger: array{name: string, stream: string, level: Level}} $settings */
         $settings = $container->get('settings');
 
         $handler = new StreamHandler($settings['logger']['stream'], $settings['logger']['level']);
         $handler->setFormatter(new LineFormatter(ignoreEmptyContextAndExtra: true, includeStacktraces: true));
 
-        return new Logger($settings['logger']['name'], [$handler]);
+        return new Logger($settings['logger']['name'], [$handler], [$uidProcessor]);
     },
 
     // Doctrine's EntityManager. Entities are mapped with XML files in
     // src/Infrastructure/Doctrine/Mapping, so Domain classes stay plain PHP.
     // Creating it opens no database connection; Doctrine connects on first use.
-    EntityManagerInterface::class => static function (ContainerInterface $container): EntityManagerInterface {
+    EntityManagerInterface::class => static function (ContainerInterface $container, ProductCacheInvalidator $productCacheInvalidator): EntityManagerInterface {
         /** @var array{app: array{debug: bool}, db: array{host: string, port: int, name: string, user: string, password: string}} $settings */
         $settings = $container->get('settings');
 
@@ -90,7 +94,11 @@ return [
             'charset' => 'utf8mb4',
         ], $config);
 
-        return new EntityManager($connection, $config);
+        // Deletes a product's cache entry when a flush changes the product.
+        $eventManager = new EventManager();
+        $eventManager->addEventListener([Events::postUpdate, Events::postFlush], $productCacheInvalidator);
+
+        return new EntityManager($connection, $config, $eventManager);
     },
 
     // Doctrine Migrations, used by the migrations:* commands in bin/console.
@@ -105,6 +113,9 @@ return [
     // The database connection Doctrine uses, for code that runs plain SQL.
     Connection::class => static fn(EntityManagerInterface $entityManager): Connection => $entityManager->getConnection(),
 
+    // The Redis client (Predis). It connects on the first command, not here.
+    // Short timeouts: an unreachable Redis server costs at most half a
+    // second per call instead of Predis's default of five.
     ClientInterface::class => static function (ContainerInterface $container): ClientInterface {
         /** @var array{redis: array{host: string, port: int, database: int, prefix: string}} $settings */
         $settings = $container->get('settings');
@@ -124,16 +135,23 @@ return [
     },
 
     // GET /v1/health runs these checks; the keys are the names in the response.
-    HealthAction::class => static fn(JsonResponseWriter $json, DatabaseHealthCheck $database): HealthAction => new HealthAction(
+    // The API can't work without the database (required); without Redis it
+    // only loses the cache (optional: reported, but the status stays 200).
+    HealthAction::class => static fn(JsonResponseWriter $json, DatabaseHealthCheck $database, RedisHealthCheck $redis): HealthAction => new HealthAction(
         $json,
         ['database' => $database],
+        ['redis' => $redis],
     ),
 
+    // Use cases depend on the interface; Doctrine provides the implementation.
     TransactionManager::class => get(DoctrineTransactionManager::class),
     CategoryRepositoryInterface::class => get(CategoryRepository::class),
     ProductRepositoryInterface::class => get(ProductRepository::class),
 
+    // The cache is stored in Redis.
     CacheInterface::class => get(RedisCache::class),
 
+    // Product reads (GET /v1/products/{id}) go through the cache; on a miss
+    // the decorated ProductReader loads the product from the database.
     ProductReaderInterface::class => static fn(ProductReader $reader, CacheInterface $cache): ProductReaderInterface => new CachedProductReader($reader, $cache),
 ];
