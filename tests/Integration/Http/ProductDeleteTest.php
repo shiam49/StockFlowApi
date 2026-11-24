@@ -16,7 +16,7 @@ final class ProductDeleteTest extends DatabaseHttpTestCase
     #[Test]
     public function delete_deactivates_the_product_and_returns_204(): void
     {
-        $id = $this->createProduct();
+        $id = self::idOf($this->createProduct());
 
         $response = $this->app->handle($this->createRequest('DELETE', '/v1/products/' . $id));
 
@@ -28,7 +28,7 @@ final class ProductDeleteTest extends DatabaseHttpTestCase
     #[Test]
     public function a_deleted_product_can_still_be_read_and_listed_as_inactive(): void
     {
-        $id = $this->createProduct();
+        $id = self::idOf($this->createProduct());
         $this->app->handle($this->createRequest('DELETE', '/v1/products/' . $id));
 
         $product = $this->decodeJsonResponse($this->app->handle($this->createRequest('GET', '/v1/products/' . $id)));
@@ -41,7 +41,7 @@ final class ProductDeleteTest extends DatabaseHttpTestCase
     #[Test]
     public function deleting_twice_returns_204_again(): void
     {
-        $id = $this->createProduct();
+        $id = self::idOf($this->createProduct());
         $this->app->handle($this->createRequest('DELETE', '/v1/products/' . $id));
 
         $response = $this->app->handle($this->createRequest('DELETE', '/v1/products/' . $id));
@@ -64,28 +64,5 @@ final class ProductDeleteTest extends DatabaseHttpTestCase
 
         self::assertSame(404, $response->getStatusCode());
         self::assertSame(sprintf('Product "%s" was not found.', $id), $this->decodeJsonResponse($response)['detail'] ?? null);
-    }
-
-    /**
-     * Creates a product (and its category) through the API and returns its ID.
-     */
-    private function createProduct(): string
-    {
-        $category = $this->decodeJsonResponse(
-            $this->app->handle($this->createRequest('POST', '/v1/categories', ['name' => 'Clothing'])),
-        );
-
-        $response = $this->app->handle($this->createRequest('POST', '/v1/products', [
-            'sku' => 'TSH-BLK-M',
-            'name' => 'Black T-shirt, size M',
-            'price' => ['amount' => 1999, 'currency' => 'EUR'],
-            'categoryId' => $category['id'] ?? null,
-        ]));
-        self::assertSame(201, $response->getStatusCode());
-
-        $id = $this->decodeJsonResponse($response)['id'] ?? null;
-        self::assertIsString($id);
-
-        return $id;
     }
 }

@@ -8,7 +8,6 @@ use Faker\Factory;
 use Makamay\StockFlow\Application\Category\CategoryNotFoundException;
 use Makamay\StockFlow\Application\Product\CreateProduct;
 use Makamay\StockFlow\Application\Product\ProductSkuAlreadyExistsException;
-use Makamay\StockFlow\Application\Transaction\TransactionManager;
 use Makamay\StockFlow\Domain\Category\Category;
 use Makamay\StockFlow\Domain\Category\CategoryId;
 use Makamay\StockFlow\Domain\Product\Product;
@@ -16,6 +15,7 @@ use Makamay\StockFlow\Domain\Product\ProductId;
 use Makamay\StockFlow\Domain\Product\Sku;
 use Makamay\StockFlow\Domain\Shared\Money;
 use Makamay\StockFlow\Tests\Unit\Application\Category\InMemoryCategoryRepository;
+use Makamay\StockFlow\Tests\Unit\Application\InMemoryTransactionManager;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -82,14 +82,6 @@ final class CreateProductTest extends TestCase
 
     private function useCase(): CreateProduct
     {
-        // Runs the operation directly; transactions are tested with the real database.
-        $transactions = new readonly class implements TransactionManager {
-            public function transactional(callable $operation): mixed
-            {
-                return $operation();
-            }
-        };
-
-        return new CreateProduct($this->products, $this->categories, $transactions);
+        return new CreateProduct($this->products, $this->categories, new InMemoryTransactionManager());
     }
 }

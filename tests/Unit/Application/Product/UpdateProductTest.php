@@ -7,7 +7,6 @@ namespace Makamay\StockFlow\Tests\Unit\Application\Product;
 use Makamay\StockFlow\Application\Category\CategoryNotFoundException;
 use Makamay\StockFlow\Application\Product\ProductNotFoundException;
 use Makamay\StockFlow\Application\Product\UpdateProduct;
-use Makamay\StockFlow\Application\Transaction\TransactionManager;
 use Makamay\StockFlow\Domain\Category\Category;
 use Makamay\StockFlow\Domain\Category\CategoryId;
 use Makamay\StockFlow\Domain\Product\Product;
@@ -15,6 +14,7 @@ use Makamay\StockFlow\Domain\Product\ProductId;
 use Makamay\StockFlow\Domain\Product\Sku;
 use Makamay\StockFlow\Domain\Shared\Money;
 use Makamay\StockFlow\Tests\Unit\Application\Category\InMemoryCategoryRepository;
+use Makamay\StockFlow\Tests\Unit\Application\InMemoryTransactionManager;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -86,14 +86,6 @@ final class UpdateProductTest extends TestCase
 
     private function useCase(): UpdateProduct
     {
-        // Runs the operation directly; transactions are tested with the real database.
-        $transactions = new readonly class implements TransactionManager {
-            public function transactional(callable $operation): mixed
-            {
-                return $operation();
-            }
-        };
-
-        return new UpdateProduct($this->products, $this->categories, $transactions);
+        return new UpdateProduct($this->products, $this->categories, new InMemoryTransactionManager());
     }
 }

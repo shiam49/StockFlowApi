@@ -8,9 +8,9 @@ use Faker\Factory;
 use Makamay\StockFlow\Application\Category\CategoryNameAlreadyExistsException;
 use Makamay\StockFlow\Application\Category\CategoryRepositoryInterface;
 use Makamay\StockFlow\Application\Category\CreateCategory;
-use Makamay\StockFlow\Application\Transaction\TransactionManager;
 use Makamay\StockFlow\Domain\Category\Category;
 use Makamay\StockFlow\Domain\Category\CategoryId;
+use Makamay\StockFlow\Tests\Unit\Application\InMemoryTransactionManager;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -47,14 +47,6 @@ final class CreateCategoryTest extends TestCase
 
     private static function useCase(CategoryRepositoryInterface $repository): CreateCategory
     {
-        // Runs the operation directly; transactions are tested with the real database.
-        $transactions = new readonly class implements TransactionManager {
-            public function transactional(callable $operation): mixed
-            {
-                return $operation();
-            }
-        };
-
-        return new CreateCategory($repository, $transactions);
+        return new CreateCategory($repository, new InMemoryTransactionManager());
     }
 }

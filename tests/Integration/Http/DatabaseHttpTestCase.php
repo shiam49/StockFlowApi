@@ -60,4 +60,72 @@ abstract class DatabaseHttpTestCase extends HttpTestCase
             $this->connection->rollBack();
         }
     }
+
+    /**
+     * Creates a category through the API and returns its ID.
+     */
+    protected function createCategory(string $name = 'Clothing'): string
+    {
+        return self::idOf($this->postCreated('/v1/categories', ['name' => $name]));
+    }
+
+    /**
+     * Creates a product through the API and returns the response body.
+     * Without a category ID, a new "Clothing" category is created for it,
+     * so in a test that needs several products, create the category once
+     * and pass its ID (category names are unique).
+     *
+     * @return array<mixed>
+     */
+    protected function createProduct(string $sku = 'TSH-BLK-M', ?string $categoryId = null): array
+    {
+        return $this->postCreated('/v1/products', $this->productBody($sku, $categoryId));
+    }
+
+    /**
+     * A valid POST /v1/products body: a black T-shirt for 19.99 EUR.
+     * Without a category ID, a new "Clothing" category is created for it,
+     * so in a test that needs several products, create the category once
+     * and pass its ID (category names are unique).
+     *
+     * @return array<string, mixed>
+     */
+    protected function productBody(string $sku = 'TSH-BLK-M', ?string $categoryId = null): array
+    {
+        return [
+            'sku' => $sku,
+            'name' => 'Black T-shirt, size M',
+            'price' => ['amount' => 1999, 'currency' => 'EUR'],
+            'categoryId' => $categoryId ?? $this->createCategory(),
+        ];
+    }
+
+    /**
+     * Sends a POST with a JSON body, checks it answered 201 Created and
+     * returns the response body.
+     *
+     * @param array<string, mixed> $body
+     *
+     * @return array<mixed>
+     */
+    protected function postCreated(string $uri, array $body): array
+    {
+        $response = $this->app->handle($this->createRequest('POST', $uri, $body));
+        self::assertSame(201, $response->getStatusCode());
+
+        return $this->decodeJsonResponse($response);
+    }
+
+    /**
+     * The "id" of a decoded response body, checked to be a string.
+     *
+     * @param array<mixed> $data
+     */
+    protected static function idOf(array $data): string
+    {
+        $id = $data['id'] ?? null;
+        self::assertIsString($id);
+
+        return $id;
+    }
 }

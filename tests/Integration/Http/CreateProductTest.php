@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Makamay\StockFlow\Tests\Integration\Http;
 
-use Faker\Factory;
 use Makamay\StockFlow\Domain\Category\CategoryId;
 use PHPUnit\Framework\Attributes\Test;
 
@@ -101,19 +100,5 @@ final class CreateProductTest extends DatabaseHttpTestCase
         self::assertSame(409, $response->getStatusCode());
         $data = $this->decodeJsonResponse($response);
         self::assertSame('A product with SKU "TSH-BLK-M" already exists.', $data['detail'] ?? null);
-    }
-
-    /**
-     * Creates a category through the API and returns its ID.
-     */
-    private function createCategory(): string
-    {
-        $response = $this->app->handle($this->createRequest('POST', '/v1/categories', ['name' => Factory::create()->company()]));
-        self::assertSame(201, $response->getStatusCode());
-
-        $id = $this->decodeJsonResponse($response)['id'] ?? null;
-        self::assertIsString($id);
-
-        return $id;
     }
 }

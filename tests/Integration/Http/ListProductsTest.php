@@ -114,43 +114,4 @@ final class ListProductsTest extends DatabaseHttpTestCase
 
         return $this->decodeJsonResponse($response);
     }
-
-    /**
-     * Creates a category through the API and returns its ID.
-     */
-    private function createCategory(string $name): string
-    {
-        $id = $this->post('/v1/categories', ['name' => $name])['id'] ?? null;
-        self::assertIsString($id);
-
-        return $id;
-    }
-
-    /**
-     * Creates a product through the API and returns the response body.
-     *
-     * @return array<mixed>
-     */
-    private function createProduct(string $sku, string $categoryId): array
-    {
-        return $this->post('/v1/products', [
-            'sku' => $sku,
-            'name' => $sku,
-            'price' => ['amount' => 1000, 'currency' => 'EUR'],
-            'categoryId' => $categoryId,
-        ]);
-    }
-
-    /**
-     * @param array<string, mixed> $body
-     *
-     * @return array<mixed>
-     */
-    private function post(string $uri, array $body): array
-    {
-        $response = $this->app->handle($this->createRequest('POST', $uri, $body));
-        self::assertSame(201, $response->getStatusCode());
-
-        return $this->decodeJsonResponse($response);
-    }
 }

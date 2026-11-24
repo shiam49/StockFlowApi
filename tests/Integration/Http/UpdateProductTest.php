@@ -17,7 +17,7 @@ final class UpdateProductTest extends DatabaseHttpTestCase
     public function it_changes_only_the_fields_sent(): void
     {
         $product = $this->createProduct();
-        $id = self::stringField($product, 'id');
+        $id = self::idOf($product);
 
         $response = $this->patch($id, ['price' => ['amount' => 1499, 'currency' => 'EUR']]);
 
@@ -36,7 +36,7 @@ final class UpdateProductTest extends DatabaseHttpTestCase
     #[Test]
     public function it_renames_and_moves_the_product_to_another_category(): void
     {
-        $id = self::stringField($this->createProduct(), 'id');
+        $id = self::idOf($this->createProduct());
         $sale = $this->createCategory('Sale');
 
         $response = $this->patch($id, ['name' => ' Black T-shirt (sale) ', 'categoryId' => $sale]);
@@ -69,7 +69,7 @@ final class UpdateProductTest extends DatabaseHttpTestCase
     #[Test]
     public function an_invalid_body_returns_422_and_changes_nothing(): void
     {
-        $id = self::stringField($this->createProduct(), 'id');
+        $id = self::idOf($this->createProduct());
 
         $response = $this->patch($id, ['sku' => 'NEW-SKU', 'name' => null]);
 
@@ -84,7 +84,7 @@ final class UpdateProductTest extends DatabaseHttpTestCase
     #[Test]
     public function an_empty_body_returns_422(): void
     {
-        $id = self::stringField($this->createProduct(), 'id');
+        $id = self::idOf($this->createProduct());
 
         $response = $this->patch($id, []);
 
@@ -95,7 +95,7 @@ final class UpdateProductTest extends DatabaseHttpTestCase
     #[Test]
     public function an_unknown_category_returns_422(): void
     {
-        $id = self::stringField($this->createProduct(), 'id');
+        $id = self::idOf($this->createProduct());
 
         // The failing request is the test's last (see DatabaseHttpTestCase).
         $response = $this->patch($id, ['categoryId' => CategoryId::generate()->value]);
@@ -114,42 +114,5 @@ final class UpdateProductTest extends DatabaseHttpTestCase
         $response = $this->app->handle($this->createRequest('PATCH', '/v1/products/' . $id, $body));
 
         return ['status' => $response->getStatusCode(), 'body' => $this->decodeJsonResponse($response)];
-    }
-
-    /**
-     * Creates a product (and its category) through the API and returns the response body.
-     *
-     * @return array<mixed>
-     */
-    private function createProduct(): array
-    {
-        $response = $this->app->handle($this->createRequest('POST', '/v1/products', [
-            'sku' => 'TSH-BLK-M',
-            'name' => 'Black T-shirt, size M',
-            'price' => ['amount' => 1999, 'currency' => 'EUR'],
-            'categoryId' => $this->createCategory('Clothing'),
-        ]));
-        self::assertSame(201, $response->getStatusCode());
-
-        return $this->decodeJsonResponse($response);
-    }
-
-    private function createCategory(string $name): string
-    {
-        $response = $this->app->handle($this->createRequest('POST', '/v1/categories', ['name' => $name]));
-        self::assertSame(201, $response->getStatusCode());
-
-        return self::stringField($this->decodeJsonResponse($response), 'id');
-    }
-
-    /**
-     * @param array<mixed> $data
-     */
-    private static function stringField(array $data, string $field): string
-    {
-        $value = $data[$field] ?? null;
-        self::assertIsString($value);
-
-        return $value;
     }
 }
