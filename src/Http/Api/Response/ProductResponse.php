@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace Makamay\StockFlow\Http\Api\Response;
 
+use Makamay\StockFlow\Application\Product\ProductViewDto;
 use Makamay\StockFlow\Domain\Product\Product;
 
 /**
  * The JSON shape of a product in API responses, in one place so every
  * product endpoint returns the same fields. The Domain class stays free of
  * output concerns.
+ *
+ * The category is given by its ID only, so a list of products does not
+ * have to load every category.
  */
 final class ProductResponse
 {
@@ -18,16 +22,24 @@ final class ProductResponse
      */
     public static function fromProduct(Product $product): array
     {
+        return self::fromView(ProductViewDto::fromProduct($product));
+    }
+
+    /**
+     * @return array{id: string, sku: string, name: string, price: array{amount: int, currency: string}, categoryId: string, active: bool}
+     */
+    public static function fromView(ProductViewDto $product): array
+    {
         return [
-            'id' => $product->id()->value,
-            'sku' => $product->sku()->value,
-            'name' => $product->name(),
+            'id' => $product->id,
+            'sku' => $product->sku,
+            'name' => $product->name,
             'price' => [
-                'amount' => $product->price()->amount,
-                'currency' => $product->price()->currency,
+                'amount' => $product->priceAmount,
+                'currency' => $product->priceCurrency,
             ],
-            'categoryId' => $product->category()->id()->value,
-            'active' => $product->isActive(),
+            'categoryId' => $product->categoryId,
+            'active' => $product->active,
         ];
     }
 }

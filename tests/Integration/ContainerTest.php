@@ -8,6 +8,8 @@ use Doctrine\Migrations\DependencyFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Mapping\Driver\XmlDriver;
 use Makamay\StockFlow\Application\Cache\CacheInterface;
+use Makamay\StockFlow\Application\Product\CachedProductReader;
+use Makamay\StockFlow\Application\Product\ProductReaderInterface;
 use Makamay\StockFlow\Application\Transaction\TransactionManager;
 use Makamay\StockFlow\Infrastructure\Doctrine\DoctrineTransactionManager;
 use Makamay\StockFlow\Infrastructure\Redis\RedisCache;
@@ -129,6 +131,15 @@ final class ContainerTest extends TestCase
         self::assertInstanceOf(ContainerInterface::class, $container);
 
         self::assertInstanceOf(RedisCache::class, $container->get(CacheInterface::class));
+    }
+
+    #[Test]
+    public function container_provides_the_cached_product_reader(): void
+    {
+        $container = require dirname(__DIR__, 2) . '/config/bootstrap.php';
+        self::assertInstanceOf(ContainerInterface::class, $container);
+
+        self::assertInstanceOf(CachedProductReader::class, $container->get(ProductReaderInterface::class));
     }
 
     /**

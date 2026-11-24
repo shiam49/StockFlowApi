@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Makamay\StockFlow\Tests\Unit\Http;
 
 use Makamay\StockFlow\Application\Product\ProductNotFoundException;
+use Makamay\StockFlow\Application\Product\ProductReader;
 use Makamay\StockFlow\Domain\Category\Category;
 use Makamay\StockFlow\Domain\Category\CategoryId;
 use Makamay\StockFlow\Domain\Product\Product;
@@ -72,7 +73,7 @@ final class GetProductActionTest extends TestCase
 
     private function get(string $id): ResponseInterface
     {
-        $action = new GetProductAction(new JsonResponseWriter(), $this->products);
+        $action = new GetProductAction(new JsonResponseWriter(), new ProductReader($this->products));
         $request = (new ServerRequestFactory())->createServerRequest('GET', '/v1/products/' . $id);
 
         return $action($request, (new ResponseFactory())->createResponse(), ['id' => $id]);

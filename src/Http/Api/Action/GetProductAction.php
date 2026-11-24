@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Makamay\StockFlow\Http\Api\Action;
 
 use Makamay\StockFlow\Application\Product\ProductNotFoundException;
-use Makamay\StockFlow\Application\Product\ProductRepositoryInterface;
+use Makamay\StockFlow\Application\Product\ProductReaderInterface;
 use Makamay\StockFlow\Http\Api\Request\ProductIdFromPath;
 use Makamay\StockFlow\Http\Api\Response\JsonResponseWriter;
 use Makamay\StockFlow\Http\Api\Response\ProductResponse;
@@ -19,14 +19,14 @@ use Slim\Exception\HttpNotFoundException;
  * 404 when no product has that ID, including IDs that are not UUIDs
  * (see ProductIdFromPath).
  *
- * Reads through the repository directly: there is no business rule and no
- * write, so a separate use case class would only pass the call on.
+ * Reads through ProductReaderInterface, which the container wires to the
+ * cached reader (CachedProductReader), so repeated reads skip MySQL.
  */
 final readonly class GetProductAction
 {
     public function __construct(
         private JsonResponseWriter $json,
-        private ProductRepositoryInterface $products,
+        private ProductReaderInterface $products,
     ) {}
 
     /**
@@ -39,6 +39,6 @@ final readonly class GetProductAction
     {
         $product = $this->products->get(ProductIdFromPath::read($request, $args));
 
-        return $this->json->write($response, ProductResponse::fromProduct($product));
+        return $this->json->write($response, ProductResponse::fromView($product));
     }
 }

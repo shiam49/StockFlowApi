@@ -12,6 +12,9 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\ORMSetup;
 use Makamay\StockFlow\Application\Cache\CacheInterface;
 use Makamay\StockFlow\Application\Category\CategoryRepositoryInterface;
+use Makamay\StockFlow\Application\Product\CachedProductReader;
+use Makamay\StockFlow\Application\Product\ProductReader;
+use Makamay\StockFlow\Application\Product\ProductReaderInterface;
 use Makamay\StockFlow\Application\Product\ProductRepositoryInterface;
 use Makamay\StockFlow\Application\Transaction\TransactionManager;
 use Makamay\StockFlow\Http\Api\Action\HealthAction;
@@ -131,4 +134,6 @@ return [
     ProductRepositoryInterface::class => get(ProductRepository::class),
 
     CacheInterface::class => get(RedisCache::class),
+
+    ProductReaderInterface::class => static fn(ProductReader $reader, CacheInterface $cache): ProductReaderInterface => new CachedProductReader($reader, $cache),
 ];

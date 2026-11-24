@@ -24,6 +24,21 @@ final class GetProductTest extends DatabaseHttpTestCase
     }
 
     #[Test]
+    public function a_second_read_is_served_from_the_cache(): void
+    {
+        $created = $this->createProduct();
+        $id = self::idOf($created);
+        $this->app->handle($this->createRequest('GET', '/v1/products/' . $id));
+
+        $this->connection->executeStatement('UPDATE products SET name = ? WHERE id = ?', ['Changed in MySQL', $id]);
+        $this->entityManager->clear();
+
+        $response = $this->app->handle($this->createRequest('GET', '/v1/products/' . $id));
+
+        self::assertSame($created, $this->decodeJsonResponse($response));
+    }
+
+    #[Test]
     public function the_location_header_of_post_leads_to_the_product(): void
     {
         $location = $this->app
