@@ -49,6 +49,9 @@ return [
     'redis' => [
         'host' => $env('REDIS_HOST'),
         'port' => (int) $env('REDIS_PORT'),
+        // phpunit.xml.dist sets 1 for tests, so they never touch the dev cache.
+        'database' => (int) $env('REDIS_DATABASE'),
+        'prefix' => $env('REDIS_PREFIX'),
     ],
     'logger' => [
         'name' => 'stockflow',

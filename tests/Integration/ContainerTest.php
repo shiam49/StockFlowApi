@@ -7,8 +7,10 @@ namespace Makamay\StockFlow\Tests\Integration;
 use Doctrine\Migrations\DependencyFactory;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Mapping\Driver\XmlDriver;
+use Makamay\StockFlow\Application\Cache\CacheInterface;
 use Makamay\StockFlow\Application\Transaction\TransactionManager;
 use Makamay\StockFlow\Infrastructure\Doctrine\DoctrineTransactionManager;
+use Makamay\StockFlow\Infrastructure\Redis\RedisCache;
 use Monolog\Level;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -35,9 +37,9 @@ final class ContainerTest extends TestCase
         $container = require dirname(__DIR__, 2) . '/config/bootstrap.php';
         self::assertInstanceOf(ContainerInterface::class, $container);
 
-        // In the test environment the database name is DB_TEST_NAME.
-        $testDatabaseName = $_ENV['DB_TEST_NAME'] ?? $_SERVER['DB_TEST_NAME'] ?? null;
-        self::assertIsString($testDatabaseName);
+        $testDatabaseName = self::env('DB_TEST_NAME');
+        $databaseHost = self::env('DB_HOST');
+        $redisHost = self::env('REDIS_HOST');
 
         self::assertSame([
             'app' => [
@@ -45,15 +47,17 @@ final class ContainerTest extends TestCase
                 'debug' => true,
             ],
             'db' => [
-                'host' => 'mysql',
+                'host' => $databaseHost,
                 'port' => 3306,
                 'name' => $testDatabaseName,
                 'user' => 'stockflow',
                 'password' => 'secret',
             ],
             'redis' => [
-                'host' => 'redis',
+                'host' => $redisHost,
                 'port' => 6379,
+                'database' => 1,
+                'prefix' => self::env('REDIS_PREFIX'),
             ],
             'logger' => [
                 'name' => 'stockflow',
@@ -116,5 +120,25 @@ final class ContainerTest extends TestCase
         self::assertInstanceOf(ContainerInterface::class, $container);
 
         self::assertInstanceOf(DoctrineTransactionManager::class, $container->get(TransactionManager::class));
+    }
+
+    #[Test]
+    public function container_provides_the_redis_cache(): void
+    {
+        $container = require dirname(__DIR__, 2) . '/config/bootstrap.php';
+        self::assertInstanceOf(ContainerInterface::class, $container);
+
+        self::assertInstanceOf(RedisCache::class, $container->get(CacheInterface::class));
+    }
+
+    /**
+     * Reads an environment variable the way config/settings.php does.
+     */
+    private static function env(string $name): string
+    {
+        $value = $_ENV[$name] ?? $_SERVER[$name] ?? null;
+        self::assertIsString($value, sprintf('Environment variable "%s" is not set.', $name));
+
+        return $value;
     }
 }

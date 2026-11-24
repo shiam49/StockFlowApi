@@ -10,6 +10,7 @@ use Doctrine\Migrations\DependencyFactory;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\ORMSetup;
+use Makamay\StockFlow\Application\Cache\CacheInterface;
 use Makamay\StockFlow\Application\Category\CategoryRepositoryInterface;
 use Makamay\StockFlow\Application\Product\ProductRepositoryInterface;
 use Makamay\StockFlow\Application\Transaction\TransactionManager;
@@ -19,11 +20,14 @@ use Makamay\StockFlow\Infrastructure\Doctrine\CategoryRepository;
 use Makamay\StockFlow\Infrastructure\Doctrine\DatabaseHealthCheck;
 use Makamay\StockFlow\Infrastructure\Doctrine\DoctrineTransactionManager;
 use Makamay\StockFlow\Infrastructure\Doctrine\ProductRepository;
+use Makamay\StockFlow\Infrastructure\Redis\RedisCache;
 use Monolog\Formatter\LineFormatter;
 use Monolog\Handler\StreamHandler;
 use Monolog\Level;
 use Monolog\Logger;
 use Monolog\Processor\UidProcessor;
+use Predis\Client;
+use Predis\ClientInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 
@@ -98,6 +102,24 @@ return [
     // The database connection Doctrine uses, for code that runs plain SQL.
     Connection::class => static fn(EntityManagerInterface $entityManager): Connection => $entityManager->getConnection(),
 
+    ClientInterface::class => static function (ContainerInterface $container): ClientInterface {
+        /** @var array{redis: array{host: string, port: int, database: int, prefix: string}} $settings */
+        $settings = $container->get('settings');
+
+        return new Client(
+            [
+                'scheme' => 'tcp',
+                'host' => $settings['redis']['host'],
+                'port' => $settings['redis']['port'],
+                'database' => $settings['redis']['database'],
+                'timeout' => 0.5,
+                'read_write_timeout' => 0.5,
+            ],
+            // Predis adds the prefix to every key, e.g. "stockflow:product:<id>".
+            ['prefix' => $settings['redis']['prefix']],
+        );
+    },
+
     // GET /v1/health runs these checks; the keys are the names in the response.
     HealthAction::class => static fn(JsonResponseWriter $json, DatabaseHealthCheck $database): HealthAction => new HealthAction(
         $json,
@@ -107,4 +129,6 @@ return [
     TransactionManager::class => get(DoctrineTransactionManager::class),
     CategoryRepositoryInterface::class => get(CategoryRepository::class),
     ProductRepositoryInterface::class => get(ProductRepository::class),
+
+    CacheInterface::class => get(RedisCache::class),
 ];
