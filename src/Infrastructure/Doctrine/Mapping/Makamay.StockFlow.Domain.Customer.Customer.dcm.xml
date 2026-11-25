@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="Makamay\StockFlow\Domain\Customer\Customer" table="customers">
+        <unique-constraints>
+            <unique-constraint name="uniq_customers_email" columns="email"/>
+        </unique-constraints>
+
+        <!-- No generator: the application assigns the UUID (CustomerId::generate()). -->
+        <id name="id" type="guid"/>
+
+        <field name="name" type="string" length="200"/>
+        <field name="email" type="string" length="254"/>
+    </entity>
+</doctrine-mapping>
