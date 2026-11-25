@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Makamay\StockFlow\Infrastructure\Doctrine;
 
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use Makamay\StockFlow\Application\Inventory\StockItemNotFoundException;
 use Makamay\StockFlow\Application\Inventory\StockItemRepositoryInterface;
@@ -29,6 +30,13 @@ final readonly class StockItemRepository implements StockItemRepositoryInterface
     {
         // The stock item's ID is its product's ID (derived identity).
         return $this->entityManager->find(StockItem::class, $productId->value)
+            ?? throw StockItemNotFoundException::forProduct($productId);
+    }
+
+    public function getForUpdate(ProductId $productId): StockItem
+    {
+        // SELECT ... FOR UPDATE: MySQL locks the row until the transaction ends.
+        return $this->entityManager->find(StockItem::class, $productId->value, LockMode::PESSIMISTIC_WRITE)
             ?? throw StockItemNotFoundException::forProduct($productId);
     }
 }

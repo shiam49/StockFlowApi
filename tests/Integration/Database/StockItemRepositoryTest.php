@@ -11,6 +11,7 @@ use Makamay\StockFlow\Application\Inventory\StockItemNotFoundException;
 use Makamay\StockFlow\Domain\Category\Category;
 use Makamay\StockFlow\Domain\Category\CategoryId;
 use Makamay\StockFlow\Domain\Inventory\StockItem;
+use Makamay\StockFlow\Domain\Inventory\StockMovementReason;
 use Makamay\StockFlow\Domain\Product\Product;
 use Makamay\StockFlow\Domain\Product\ProductId;
 use Makamay\StockFlow\Domain\Product\Sku;
@@ -65,6 +66,31 @@ final class StockItemRepositoryTest extends DatabaseTestCase
                 [$this->product->id()->value],
             ),
         );
+    }
+
+    #[Test]
+    public function a_stock_item_loaded_for_update_can_be_changed_and_saved(): void
+    {
+        $this->repository->save(new StockItem($this->product));
+        $this->entityManager->flush();
+        $this->entityManager->clear();
+
+        // The test runs inside a transaction (DatabaseTestCase), which a lock needs.
+        $this->repository->getForUpdate($this->product->id())->adjust(5, StockMovementReason::Received);
+        $this->entityManager->flush();
+        $this->entityManager->clear();
+
+        self::assertSame(5, $this->repository->get($this->product->id())->onHand());
+    }
+
+    #[Test]
+    public function get_for_update_throws_when_the_product_has_no_stock_item(): void
+    {
+        $this->entityManager->flush();
+
+        $this->expectException(StockItemNotFoundException::class);
+
+        $this->repository->getForUpdate($this->product->id());
     }
 
     #[Test]

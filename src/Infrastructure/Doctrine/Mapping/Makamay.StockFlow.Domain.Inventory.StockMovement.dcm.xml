@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="Makamay\StockFlow\Domain\Inventory\StockMovement" table="stock_movements">
+        <!-- No generator: the application assigns the UUID (StockMovementId::generate()). -->
+        <id name="id" type="guid"/>
+
+        <!-- Signed: positive = added, negative = removed. -->
+        <field name="quantityChange" column="quantity_change" type="integer"/>
+
+        <!-- Stored as the enum's string value, e.g. "received". -->
+        <field name="reason" type="string" length="20" enum-type="Makamay\StockFlow\Domain\Inventory\StockMovementReason"/>
+
+        <field name="onHandAfter" column="on_hand_after" type="integer">
+            <options>
+                <option name="unsigned">true</option>
+            </options>
+        </field>
+
+        <field name="occurredAt" column="occurred_at" type="datetime_immutable"/>
+
+        <many-to-one field="product" target-entity="Makamay\StockFlow\Domain\Product\Product">
+            <join-column name="product_id" referenced-column-name="id" nullable="false"/>
+        </many-to-one>
+    </entity>
+</doctrine-mapping>

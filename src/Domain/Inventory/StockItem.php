@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Makamay\StockFlow\Domain\Inventory;
 
+use InvalidArgumentException;
 use Makamay\StockFlow\Domain\Product\Product;
 use Makamay\StockFlow\Domain\Product\ProductId;
 
@@ -31,6 +32,40 @@ final class StockItem
         $this->product = $product;
         $this->onHand = 0;
         $this->reserved = 0;
+    }
+
+    /**
+     * Whether adjust() accepts this change: units can only be removed while
+     * they are available, so on hand never drops below what is reserved.
+     */
+    public function canAdjustBy(int $quantityChange): bool
+    {
+        return $this->onHand + $quantityChange >= $this->reserved;
+    }
+
+    /**
+     * Adds (positive) or removes (negative) units and returns the movement
+     * that records the change.
+     *
+     * @throws InvalidArgumentException when the change is 0 or would remove more units than are available
+     */
+    public function adjust(int $quantityChange, StockMovementReason $reason): StockMovement
+    {
+        if ($quantityChange === 0) {
+            throw new InvalidArgumentException('The quantity change must not be 0.');
+        }
+
+        if (!$this->canAdjustBy($quantityChange)) {
+            throw new InvalidArgumentException(sprintf(
+                'Cannot remove %d units: only %d are available.',
+                -$quantityChange,
+                $this->available(),
+            ));
+        }
+
+        $this->onHand += $quantityChange;
+
+        return new StockMovement(StockMovementId::generate(), $this->product, $quantityChange, $reason, $this->onHand);
     }
 
     public function product(): Product

@@ -10,12 +10,17 @@ use Makamay\StockFlow\Domain\Inventory\StockItem;
 use Makamay\StockFlow\Domain\Product\ProductId;
 
 /**
- * Keeps stock items in an array, for unit tests of use cases.
+ * Stores stock items for unit tests.
+ * getForUpdate() does not lock anything. It only records
+ * the product ID so tests can check which product was requested.
  */
 final class InMemoryStockItemRepository implements StockItemRepositoryInterface
 {
     /** @var list<StockItem> */
     public array $saved = [];
+
+    /** @var list<string> product IDs passed to getForUpdate() */
+    public array $lockedProductIds = [];
 
     public function save(StockItem $stockItem): void
     {
@@ -31,5 +36,12 @@ final class InMemoryStockItemRepository implements StockItemRepositoryInterface
         }
 
         throw StockItemNotFoundException::forProduct($productId);
+    }
+
+    public function getForUpdate(ProductId $productId): StockItem
+    {
+        $this->lockedProductIds[] = $productId->value;
+
+        return $this->get($productId);
     }
 }

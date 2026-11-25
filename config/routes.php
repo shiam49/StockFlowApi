@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Makamay\StockFlow\Http\Api\Action\ActivateProductAction;
+use Makamay\StockFlow\Http\Api\Action\AdjustStockAction;
 use Makamay\StockFlow\Http\Api\Action\CreateCategoryAction;
 use Makamay\StockFlow\Http\Api\Action\CreateProductAction;
 use Makamay\StockFlow\Http\Api\Action\DeleteProductAction;
@@ -28,5 +29,6 @@ return function (App $app): void {
         $group->patch('/products/{id}', UpdateProductAction::class);
         $group->delete('/products/{id}', DeleteProductAction::class);
         $group->post('/products/{id}/activate', ActivateProductAction::class);
+        $group->post('/products/{id}/stock-movements', AdjustStockAction::class);
     });
 };

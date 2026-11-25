@@ -15,6 +15,7 @@ use Doctrine\ORM\ORMSetup;
 use Makamay\StockFlow\Application\Cache\CacheInterface;
 use Makamay\StockFlow\Application\Category\CategoryRepositoryInterface;
 use Makamay\StockFlow\Application\Inventory\StockItemRepositoryInterface;
+use Makamay\StockFlow\Application\Inventory\StockMovementRepositoryInterface;
 use Makamay\StockFlow\Application\Product\CachedProductReader;
 use Makamay\StockFlow\Application\Product\ProductReader;
 use Makamay\StockFlow\Application\Product\ProductReaderInterface;
@@ -28,6 +29,7 @@ use Makamay\StockFlow\Infrastructure\Doctrine\DoctrineTransactionManager;
 use Makamay\StockFlow\Infrastructure\Doctrine\ProductCacheInvalidator;
 use Makamay\StockFlow\Infrastructure\Doctrine\ProductRepository;
 use Makamay\StockFlow\Infrastructure\Doctrine\StockItemRepository;
+use Makamay\StockFlow\Infrastructure\Doctrine\StockMovementRepository;
 use Makamay\StockFlow\Infrastructure\Redis\RedisCache;
 use Makamay\StockFlow\Infrastructure\Redis\RedisHealthCheck;
 use Monolog\Formatter\LineFormatter;
@@ -150,6 +152,7 @@ return [
     CategoryRepositoryInterface::class => get(CategoryRepository::class),
     ProductRepositoryInterface::class => get(ProductRepository::class),
     StockItemRepositoryInterface::class => get(StockItemRepository::class),
+    StockMovementRepositoryInterface::class => get(StockMovementRepository::class),
 
     // The cache is stored in Redis.
     CacheInterface::class => get(RedisCache::class),
