@@ -6,8 +6,10 @@ namespace Makamay\StockFlow\Application\Product;
 
 use Makamay\StockFlow\Application\Category\CategoryNotFoundException;
 use Makamay\StockFlow\Application\Category\CategoryRepositoryInterface;
+use Makamay\StockFlow\Application\Inventory\StockItemRepositoryInterface;
 use Makamay\StockFlow\Application\Transaction\TransactionManager;
 use Makamay\StockFlow\Domain\Category\CategoryId;
+use Makamay\StockFlow\Domain\Inventory\StockItem;
 use Makamay\StockFlow\Domain\Product\Product;
 use Makamay\StockFlow\Domain\Product\ProductId;
 use Makamay\StockFlow\Domain\Product\Sku;
@@ -15,12 +17,14 @@ use Makamay\StockFlow\Domain\Shared\Money;
 
 /**
  * Use case: create a product in an existing category, with a SKU no other
- * product has. New products are active.
+ * product has. New products are active and get a stock item with
+ * quantity 0, saved in the same transaction.
  */
 final readonly class CreateProduct
 {
     public function __construct(
         private ProductRepositoryInterface $products,
+        private StockItemRepositoryInterface $stockItems,
         private CategoryRepositoryInterface $categories,
         private TransactionManager $transactions,
     ) {}
@@ -42,6 +46,7 @@ final readonly class CreateProduct
 
             $product = new Product(ProductId::generate(), $sku, $name, $price, $category);
             $this->products->save($product);
+            $this->stockItems->save(new StockItem($product));
 
             return $product;
         });

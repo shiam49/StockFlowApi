@@ -16,6 +16,7 @@ use Makamay\StockFlow\Domain\Product\Sku;
 use Makamay\StockFlow\Domain\Shared\Money;
 use Makamay\StockFlow\Tests\Unit\Application\Category\InMemoryCategoryRepository;
 use Makamay\StockFlow\Tests\Unit\Application\InMemoryTransactionManager;
+use Makamay\StockFlow\Tests\Unit\Application\Inventory\InMemoryStockItemRepository;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -26,6 +27,8 @@ final class CreateProductTest extends TestCase
 {
     private InMemoryProductRepository $products;
 
+    private InMemoryStockItemRepository $stockItems;
+
     private InMemoryCategoryRepository $categories;
 
     private Category $category;
@@ -33,6 +36,7 @@ final class CreateProductTest extends TestCase
     protected function setUp(): void
     {
         $this->products = new InMemoryProductRepository();
+        $this->stockItems = new InMemoryStockItemRepository();
         $this->categories = new InMemoryCategoryRepository();
         $this->category = new Category(CategoryId::generate(), 'Clothing');
         $this->categories->save($this->category);
@@ -57,6 +61,18 @@ final class CreateProductTest extends TestCase
     }
 
     #[Test]
+    public function it_saves_a_stock_item_with_quantity_zero_for_the_new_product(): void
+    {
+        $product = $this->useCase()->handle(Sku::fromString('TSH-BLK-M'), 'Black T-shirt', new Money(1999, 'EUR'), $this->category->id());
+
+        self::assertCount(1, $this->stockItems->saved);
+        $stockItem = $this->stockItems->get($product->id());
+        self::assertSame($product, $stockItem->product());
+        self::assertSame(0, $stockItem->onHand());
+        self::assertSame(0, $stockItem->reserved());
+    }
+
+    #[Test]
     public function it_refuses_an_unknown_category_and_saves_nothing(): void
     {
         try {
@@ -64,6 +80,7 @@ final class CreateProductTest extends TestCase
             self::fail('Expected a CategoryNotFoundException.');
         } catch (CategoryNotFoundException) {
             self::assertSame([], $this->products->saved);
+            self::assertSame([], $this->stockItems->saved);
         }
     }
 
@@ -77,11 +94,12 @@ final class CreateProductTest extends TestCase
             self::fail('Expected a ProductSkuAlreadyExistsException.');
         } catch (ProductSkuAlreadyExistsException) {
             self::assertCount(1, $this->products->saved);
+            self::assertSame([], $this->stockItems->saved);
         }
     }
 
     private function useCase(): CreateProduct
     {
-        return new CreateProduct($this->products, $this->categories, new InMemoryTransactionManager());
+        return new CreateProduct($this->products, $this->stockItems, $this->categories, new InMemoryTransactionManager());
     }
 }

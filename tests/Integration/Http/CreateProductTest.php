@@ -13,7 +13,7 @@ use PHPUnit\Framework\Attributes\Test;
 final class CreateProductTest extends DatabaseHttpTestCase
 {
     #[Test]
-    public function it_creates_an_active_product(): void
+    public function it_creates_an_active_product_with_a_stock_item_at_zero(): void
     {
         $categoryId = $this->createCategory();
 
@@ -46,6 +46,10 @@ final class CreateProductTest extends DatabaseHttpTestCase
                 [$id],
             ),
         );
+        self::assertSame(
+            ['on_hand' => 0, 'reserved' => 0],
+            $this->connection->fetchAssociative('SELECT on_hand, reserved FROM stock_items WHERE product_id = ?', [$id]),
+        );
     }
 
     #[Test]
@@ -66,6 +70,7 @@ final class CreateProductTest extends DatabaseHttpTestCase
         ], $data['errors'] ?? null);
 
         self::assertSame(0, $this->connection->fetchOne('SELECT COUNT(*) FROM products'));
+        self::assertSame(0, $this->connection->fetchOne('SELECT COUNT(*) FROM stock_items'));
     }
 
     #[Test]
