@@ -5,6 +5,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.4",
+        "doctrine/collections": "^3.1",
         "doctrine/dbal": "^4.6",
         "doctrine/migrations": "^3.9",
         "doctrine/orm": "^3.8",

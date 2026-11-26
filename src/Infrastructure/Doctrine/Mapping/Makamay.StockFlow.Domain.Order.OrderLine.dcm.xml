@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="Makamay\StockFlow\Domain\Order\OrderLine" table="order_lines">
+        <!-- One line per product on an order. -->
+        <unique-constraints>
+            <unique-constraint name="uniq_order_lines_order_product" columns="order_id,product_id"/>
+        </unique-constraints>
+
+        <!-- No generator: the application assigns the UUID (OrderLineId::generate()). -->
+        <id name="id" type="guid"/>
+
+        <field name="quantity" type="integer">
+            <options>
+                <option name="unsigned">true</option>
+            </options>
+        </field>
+
+        <!-- The price when the line was added: columns unit_price_amount and unit_price_currency. -->
+        <embedded name="unitPrice" class="Makamay\StockFlow\Domain\Shared\Money" column-prefix="unit_price_"/>
+
+        <many-to-one field="order" target-entity="Makamay\StockFlow\Domain\Order\Order" inversed-by="lines">
+            <join-column name="order_id" referenced-column-name="id" nullable="false"/>
+        </many-to-one>
+
+        <many-to-one field="product" target-entity="Makamay\StockFlow\Domain\Product\Product">
+            <join-column name="product_id" referenced-column-name="id" nullable="false"/>
+        </many-to-one>
+    </entity>
+</doctrine-mapping>
