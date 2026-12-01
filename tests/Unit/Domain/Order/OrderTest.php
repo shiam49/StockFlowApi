@@ -14,6 +14,7 @@ use Makamay\StockFlow\Domain\Customer\Email;
 use Makamay\StockFlow\Domain\Order\Order;
 use Makamay\StockFlow\Domain\Order\OrderId;
 use Makamay\StockFlow\Domain\Order\OrderStatus;
+use Makamay\StockFlow\Domain\Order\ProductCannotBeOrderedException;
 use Makamay\StockFlow\Domain\Product\Product;
 use Makamay\StockFlow\Domain\Product\ProductId;
 use Makamay\StockFlow\Domain\Product\Sku;
@@ -134,7 +135,7 @@ final class OrderTest extends TestCase
         $tshirt = $this->product('TSH-BLK-M', 1999);
         $tshirt->deactivate();
 
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(ProductCannotBeOrderedException::class);
         $this->expectExceptionMessage('Product "TSH-BLK-M" is not available.');
 
         $order->addLine($tshirt, 1);
@@ -148,8 +149,8 @@ final class OrderTest extends TestCase
 
         try {
             $order->addLine($product, 1);
-            self::fail('Expected an InvalidArgumentException.');
-        } catch (InvalidArgumentException $exception) {
+            self::fail('Expected a ProductCannotBeOrderedException.');
+        } catch (ProductCannotBeOrderedException $exception) {
             self::assertSame('Product "TSH-BLK-M" is priced in USD, but the order is in EUR.', $exception->getMessage());
             self::assertSame([], $order->lines());
         }

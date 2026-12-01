@@ -70,6 +70,15 @@ abstract class DatabaseHttpTestCase extends HttpTestCase
     }
 
     /**
+     * Creates a customer through the API and returns its ID.
+     * Email addresses are unique, so pass a different one for a second customer.
+     */
+    protected function createCustomer(string $email = 'ada@example.com'): string
+    {
+        return self::idOf($this->postCreated('/v1/customers', ['name' => 'Ada Lovelace', 'email' => $email]));
+    }
+
+    /**
      * Creates a product through the API and returns the response body.
      * Without a category ID, a new "Clothing" category is created for it,
      * so in a test that needs several products, create the category once

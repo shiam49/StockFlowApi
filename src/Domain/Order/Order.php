@@ -58,22 +58,17 @@ final class Order
      * Adds a product to the order. If it already exists, increases its quantity.
      * The price from the first time it was added remains unchanged.
      *
-     * @throws InvalidArgumentException when the quantity is less than 1, the
-     *                                  product is inactive or priced in another currency
+     * @throws ProductCannotBeOrderedException when the product is inactive or priced in another currency
+     * @throws InvalidArgumentException       when the quantity is less than 1
      */
     public function addLine(Product $product, int $quantity): OrderLine
     {
         if (!$product->isActive()) {
-            throw new InvalidArgumentException(sprintf('Product "%s" is not available.', $product->sku()->value));
+            throw ProductCannotBeOrderedException::inactive($product);
         }
 
         if ($product->price()->currency !== $this->currency) {
-            throw new InvalidArgumentException(sprintf(
-                'Product "%s" is priced in %s, but the order is in %s.',
-                $product->sku()->value,
-                $product->price()->currency,
-                $this->currency,
-            ));
+            throw ProductCannotBeOrderedException::otherCurrency($product, $this->currency);
         }
 
         $line = $this->lineFor($product);

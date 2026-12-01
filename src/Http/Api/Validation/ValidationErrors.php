@@ -92,6 +92,37 @@ final class ValidationErrors
     }
 
     /**
+     * A required JSON array (a list such as [1, 2]; an object is rejected)
+     * with 1 to $maxItems items, whose items are then read one by one.
+     *
+     * @return list<mixed> the items, or [] when it is invalid
+     */
+    public function requiredList(mixed $value, string $field, int $maxItems): array
+    {
+        if ($value === null) {
+            $this->add($field, 'This field is required.');
+
+            return [];
+        }
+
+        if (!is_array($value) || !array_is_list($value)) {
+            $this->add($field, 'This field must be a list.');
+
+            return [];
+        }
+
+        if ($value === []) {
+            $this->add($field, 'This field must not be empty.');
+        } elseif (count($value) > $maxItems) {
+            $this->add($field, sprintf('This field must not have more than %d items.', $maxItems));
+
+            return [];
+        }
+
+        return $value;
+    }
+
+    /**
      * A required JSON object, whose fields are then read one by one.
      *
      * @return array<mixed> the decoded object, or [] when it is invalid

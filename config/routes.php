@@ -6,6 +6,7 @@ use Makamay\StockFlow\Http\Api\Action\ActivateProductAction;
 use Makamay\StockFlow\Http\Api\Action\AdjustStockAction;
 use Makamay\StockFlow\Http\Api\Action\CreateCategoryAction;
 use Makamay\StockFlow\Http\Api\Action\CreateCustomerAction;
+use Makamay\StockFlow\Http\Api\Action\CreateOrderAction;
 use Makamay\StockFlow\Http\Api\Action\CreateProductAction;
 use Makamay\StockFlow\Http\Api\Action\DeleteProductAction;
 use Makamay\StockFlow\Http\Api\Action\GetProductAction;
@@ -26,6 +27,7 @@ return function (App $app): void {
         $group->get('/health', HealthAction::class);
         $group->post('/categories', CreateCategoryAction::class);
         $group->post('/customers', CreateCustomerAction::class);
+        $group->post('/orders', CreateOrderAction::class);
         $group->get('/products', ListProductsAction::class);
         $group->post('/products', CreateProductAction::class);
         $group->get('/products/{id}', GetProductAction::class);
