@@ -7,6 +7,12 @@ services:
     working_dir: /var/www/html
     volumes:
       - ./:/var/www/html
+    environment:
+      XDEBUG_MODE: ${XDEBUG_MODE:-off}
+      # Tells PhpStorm which server configuration (path mapping) to use.
+      PHP_IDE_CONFIG: serverName=stockflow
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       mysql:
         condition: service_healthy
@@ -30,6 +36,7 @@ services:
       MYSQL_USER: ${DB_USER:-stockflow}
       MYSQL_PASSWORD: ${DB_PASSWORD:-secret}
       MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root}
+      # Read by docker/mysql/init/01-create-test-database.sh
       MYSQL_TEST_DATABASE: ${DB_TEST_NAME:-stockflow_test}
     ports:
       - "${DB_HOST_PORT:-3307}:3306"
