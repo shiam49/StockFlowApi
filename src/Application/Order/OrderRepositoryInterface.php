@@ -18,4 +18,14 @@ interface OrderRepositoryInterface
      * @throws OrderNotFoundException
      */
     public function get(OrderId $id): Order;
+
+    /**
+     * Loads and locks the order until the transaction ends.
+     * Other requests must wait before changing the same order.
+     *
+     * This method must be called inside TransactionManager::transactional().
+     *
+     * @throws OrderNotFoundException
+     */
+    public function getForUpdate(OrderId $id): Order;
 }

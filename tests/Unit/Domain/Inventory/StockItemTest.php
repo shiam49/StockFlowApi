@@ -116,6 +116,73 @@ final class StockItemTest extends TestCase
         self::assertNotSame($first->id()->value, $second->id()->value);
     }
 
+    #[Test]
+    public function reserving_holds_units_without_removing_them(): void
+    {
+        $stockItem = new StockItem(self::product());
+        $stockItem->adjust(10, StockMovementReason::Received);
+
+        $stockItem->reserve(3);
+        $stockItem->reserve(2);
+
+        self::assertSame(10, $stockItem->onHand());
+        self::assertSame(5, $stockItem->reserved());
+        self::assertSame(5, $stockItem->available());
+    }
+
+    #[Test]
+    public function every_available_unit_can_be_reserved(): void
+    {
+        $stockItem = new StockItem(self::product());
+        $stockItem->adjust(4, StockMovementReason::Received);
+
+        self::assertTrue($stockItem->canReserve(4));
+        $stockItem->reserve(4);
+
+        self::assertSame(0, $stockItem->available());
+    }
+
+    #[Test]
+    public function it_refuses_to_reserve_more_units_than_are_available(): void
+    {
+        $stockItem = new StockItem(self::product());
+        $stockItem->adjust(5, StockMovementReason::Received);
+        $stockItem->reserve(3);
+
+        self::assertFalse($stockItem->canReserve(3));
+
+        try {
+            $stockItem->reserve(3);
+            self::fail('Expected an InvalidArgumentException.');
+        } catch (InvalidArgumentException $exception) {
+            self::assertSame('Cannot reserve 3 units: only 2 are available.', $exception->getMessage());
+            self::assertSame(3, $stockItem->reserved());
+        }
+    }
+
+    #[Test]
+    public function it_refuses_to_reserve_less_than_one_unit(): void
+    {
+        $stockItem = new StockItem(self::product());
+        $stockItem->adjust(5, StockMovementReason::Received);
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The quantity to reserve must be at least 1.');
+
+        $stockItem->reserve(0);
+    }
+
+    #[Test]
+    public function reserved_units_cannot_be_removed(): void
+    {
+        $stockItem = new StockItem(self::product());
+        $stockItem->adjust(5, StockMovementReason::Received);
+        $stockItem->reserve(4);
+
+        self::assertTrue($stockItem->canAdjustBy(-1));
+        self::assertFalse($stockItem->canAdjustBy(-2));
+    }
+
     private static function product(): Product
     {
         return new Product(

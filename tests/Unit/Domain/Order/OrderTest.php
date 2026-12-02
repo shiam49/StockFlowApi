@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Makamay\StockFlow\Tests\Unit\Domain\Order;
 
 use DateTimeImmutable;
+use DomainException;
 use InvalidArgumentException;
 use Makamay\StockFlow\Domain\Category\Category;
 use Makamay\StockFlow\Domain\Category\CategoryId;
@@ -154,6 +155,32 @@ final class OrderTest extends TestCase
             self::assertSame('Product "TSH-BLK-M" is priced in USD, but the order is in EUR.', $exception->getMessage());
             self::assertSame([], $order->lines());
         }
+    }
+
+    #[Test]
+    public function placing_a_draft_makes_it_placed(): void
+    {
+        $order = $this->order();
+        $order->addLine($this->product('TSH-BLK-M', 1999), 1);
+
+        self::assertTrue($order->canBePlaced());
+        $order->place();
+
+        self::assertSame(OrderStatus::Placed, $order->status());
+        self::assertFalse($order->canBePlaced());
+    }
+
+    #[Test]
+    public function an_order_can_be_placed_only_once(): void
+    {
+        $order = $this->order();
+        $order->addLine($this->product('TSH-BLK-M', 1999), 1);
+        $order->place();
+
+        $this->expectException(DomainException::class);
+        $this->expectExceptionMessage('Only a draft order can be placed; this order is placed.');
+
+        $order->place();
     }
 
     private function order(): Order

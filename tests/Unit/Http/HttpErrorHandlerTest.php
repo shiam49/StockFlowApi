@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace Makamay\StockFlow\Tests\Unit\Http;
 
+use Makamay\StockFlow\Application\Category\CategoryNameAlreadyExistsException;
+use Makamay\StockFlow\Application\Category\CategoryNotFoundException;
+use Makamay\StockFlow\Domain\Category\CategoryId;
+use Makamay\StockFlow\Http\Api\Error\FieldConflictException;
 use Makamay\StockFlow\Http\Api\Error\HttpErrorHandler;
+use Makamay\StockFlow\Http\Api\Validation\ValidationException;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
 use PHPUnit\Framework\Attributes\Test;
@@ -63,6 +68,59 @@ final class HttpErrorHandlerTest extends TestCase
         $this->handle(new HttpNotFoundException($request), displayErrorDetails: false, logs: $logs);
 
         self::assertSame([], $logs->getRecords());
+    }
+
+    #[Test]
+    public function validation_error_returns_422_with_the_errors_per_field(): void
+    {
+        $exception = ValidationException::withErrors(['name' => ['This field is required.']]);
+
+        self::assertSame(
+            '{"type":"about:blank","title":"Unprocessable Entity","status":422,'
+            . '"detail":"The request body is invalid.","errors":{"name":["This field is required."]}}',
+            $this->handle($exception, displayErrorDetails: false),
+        );
+    }
+
+    #[Test]
+    public function not_found_exception_returns_404_with_its_message(): void
+    {
+        $id = CategoryId::generate();
+
+        self::assertSame(
+            sprintf('{"type":"about:blank","title":"Not Found","status":404,"detail":"Category \"%s\" was not found."}', $id->value),
+            $this->handle(CategoryNotFoundException::withId($id), displayErrorDetails: false),
+        );
+    }
+
+    #[Test]
+    public function conflict_exception_returns_409_with_its_message_and_is_not_logged(): void
+    {
+        $logs = new TestHandler();
+
+        $body = $this->handle(CategoryNameAlreadyExistsException::withName('Office supplies'), displayErrorDetails: false, logs: $logs);
+
+        self::assertSame(
+            '{"type":"about:blank","title":"Conflict","status":409,"detail":"A category named \"Office supplies\" already exists."}',
+            $body,
+        );
+        self::assertSame([], $logs->getRecords());
+    }
+
+    #[Test]
+    public function field_conflict_returns_409_with_the_errors_per_field(): void
+    {
+        $exception = FieldConflictException::withErrors(
+            ['lines.0.productId' => ['Requested 5, only 2 available.']],
+            'Not enough stock to place the order.',
+        );
+
+        self::assertSame(
+            '{"type":"about:blank","title":"Conflict","status":409,'
+            . '"detail":"Not enough stock to place the order.",'
+            . '"errors":{"lines.0.productId":["Requested 5, only 2 available."]}}',
+            $this->handle($exception, displayErrorDetails: false),
+        );
     }
 
     /**

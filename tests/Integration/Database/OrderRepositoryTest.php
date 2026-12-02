@@ -120,6 +120,41 @@ final class OrderRepositoryTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function get_for_update_loads_the_order_so_it_can_be_changed_and_saved(): void
+    {
+        $order = new Order(OrderId::generate(), $this->customer, 'EUR');
+        $order->addLine($this->tshirt, 1);
+        $this->repository->save($order);
+        $this->flushAndForget();
+
+        $this->repository->getForUpdate($order->id())->place();
+        $this->flushAndForget();
+
+        self::assertSame(OrderStatus::Placed, $this->repository->get($order->id())->status());
+    }
+
+    #[Test]
+    public function get_for_update_returns_an_order_that_is_already_loaded(): void
+    {
+        $order = new Order(OrderId::generate(), $this->customer, 'EUR');
+        $order->addLine($this->tshirt, 1);
+        $this->repository->save($order);
+        $this->entityManager->flush();
+
+        // Still in Doctrine's identity map, as in the HTTP tests where the
+        // order is created and placed with the same EntityManager.
+        self::assertSame($order, $this->repository->getForUpdate($order->id()));
+    }
+
+    #[Test]
+    public function get_for_update_throws_when_the_order_does_not_exist(): void
+    {
+        $this->expectException(OrderNotFoundException::class);
+
+        $this->repository->getForUpdate(OrderId::generate());
+    }
+
+    #[Test]
     public function get_throws_when_the_order_does_not_exist(): void
     {
         $this->expectException(OrderNotFoundException::class);

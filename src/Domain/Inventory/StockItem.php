@@ -12,7 +12,11 @@ use Makamay\StockFlow\Domain\Product\ProductId;
  * The stock of one product: how many units are in the warehouse (on hand),
  * how many of them are held for orders (reserved) and how many can still be
  * sold (available). Every product has exactly one stock item; a new one
- * starts at 0. Nothing reserves stock yet, so reserved is always 0 for now.
+ * starts at 0.
+ *
+ * The on-hand quantity only changes through adjust(), which returns a
+ * StockMovement for the history. reserve() holds units for a placed order:
+ * they stay on hand, but can no longer be ordered or removed.
  *
  * Plain PHP: the Doctrine mapping lives in
  * src/Infrastructure/Doctrine/Mapping/Makamay.StockFlow.Domain.Inventory.StockItem.dcm.xml.
@@ -66,6 +70,38 @@ final class StockItem
         $this->onHand += $quantityChange;
 
         return new StockMovement(StockMovementId::generate(), $this->product, $quantityChange, $reason, $this->onHand);
+    }
+
+    /**
+     * Whether reserve() accepts this quantity: only available units can be
+     * reserved.
+     */
+    public function canReserve(int $quantity): bool
+    {
+        return $quantity <= $this->available();
+    }
+
+    /**
+     * Holds units for an order. They stay on hand until the order is shipped
+     * (or are released again when it is cancelled).
+     *
+     * @throws InvalidArgumentException when the quantity is less than 1 or more than is available
+     */
+    public function reserve(int $quantity): void
+    {
+        if ($quantity < 1) {
+            throw new InvalidArgumentException('The quantity to reserve must be at least 1.');
+        }
+
+        if (!$this->canReserve($quantity)) {
+            throw new InvalidArgumentException(sprintf(
+                'Cannot reserve %d units: only %d are available.',
+                $quantity,
+                $this->available(),
+            ));
+        }
+
+        $this->reserved += $quantity;
     }
 
     public function product(): Product

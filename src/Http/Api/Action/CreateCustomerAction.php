@@ -13,6 +13,10 @@ use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * POST /v1/customers. Body: see CreateCustomerRequest.
+ *
+ * 201 with the new customer. Errors are thrown and turned into problem
+ * details by HttpErrorHandler: 422 for an invalid body, 409 when the email
+ * address is already used by another customer.
  */
 final readonly class CreateCustomerAction
 {

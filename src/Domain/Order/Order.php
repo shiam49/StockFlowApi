@@ -8,18 +8,19 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
+use DomainException;
 use InvalidArgumentException;
 use Makamay\StockFlow\Domain\Customer\Customer;
 use Makamay\StockFlow\Domain\Product\Product;
 use Makamay\StockFlow\Domain\Shared\Money;
 
 /**
- * Represents a customer's order, containing products and their quantities.
- * New orders start as drafts. All products use the same currency as the
- * order and the total is calculated from the order lines.
+ * A customer's order: lines of products with quantities. New orders are
+ * drafts; place() submits a draft. All lines use the order's currency; the
+ * total is calculated from the lines, so it can never disagree with them.
  *
  * The lines are kept in a Doctrine Collection (doctrine/collections, a small
- * library) which store and manage the order lines
+ * library that Doctrine needs to load the lines with the order); otherwise
  * this is plain PHP. The mapping lives in
  * src/Infrastructure/Doctrine/Mapping/Makamay.StockFlow.Domain.Order.Order.dcm.xml.
  */
@@ -55,8 +56,9 @@ final class Order
     }
 
     /**
-     * Adds a product to the order. If it already exists, increases its quantity.
-     * The price from the first time it was added remains unchanged.
+     * Adds units of a product at its current price. If the product is
+     * already on the order, that line's quantity goes up instead (one line
+     * per product; it keeps the price it was first added at).
      *
      * @throws ProductCannotBeOrderedException when the product is inactive or priced in another currency
      * @throws InvalidArgumentException       when the quantity is less than 1
@@ -83,6 +85,32 @@ final class Order
         $this->lines->add($line);
 
         return $line;
+    }
+
+    /**
+     * Whether place() accepts this order: only drafts can be placed.
+     */
+    public function canBePlaced(): bool
+    {
+        return $this->status === OrderStatus::Draft;
+    }
+
+    /**
+     * Submits the draft. Reserving the stock for its lines is the caller's
+     * job (the PlaceOrder use case), in the same transaction.
+     *
+     * @throws DomainException when the order is not a draft
+     */
+    public function place(): void
+    {
+        if (!$this->canBePlaced()) {
+            throw new DomainException(sprintf(
+                'Only a draft order can be placed; this order is %s.',
+                $this->status->value,
+            ));
+        }
+
+        $this->status = OrderStatus::Placed;
     }
 
     public function id(): OrderId

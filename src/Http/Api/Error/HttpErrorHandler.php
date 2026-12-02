@@ -80,7 +80,7 @@ final class HttpErrorHandler extends ErrorHandler
             $problem['detail'] = $exception->getMessage();
         }
 
-        if ($exception instanceof ValidationException) {
+        if ($exception instanceof ValidationException || $exception instanceof FieldConflictException) {
             $problem['errors'] = $exception->errors();
         }
 
