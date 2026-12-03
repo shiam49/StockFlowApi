@@ -69,6 +69,19 @@ final class StockItemRepositoryTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function get_many_for_update_returns_the_stock_items_by_product_id(): void
+    {
+        $this->repository->save(new StockItem($this->product));
+        $this->entityManager->flush();
+        $this->entityManager->clear();
+
+        $stockItems = $this->repository->getManyForUpdate([$this->product->id()]);
+
+        self::assertSame([$this->product->id()->value], array_keys($stockItems));
+        self::assertSame(0, $stockItems[$this->product->id()->value]->onHand());
+    }
+
+    #[Test]
     public function a_stock_item_loaded_for_update_can_be_changed_and_saved(): void
     {
         $this->repository->save(new StockItem($this->product));

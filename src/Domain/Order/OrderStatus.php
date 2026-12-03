@@ -6,8 +6,13 @@ namespace Makamay\StockFlow\Domain\Order;
 
 /**
  * Where an order is in its life. Stored as its string value.
- * New orders are drafts; Order::place() moves a draft to placed. The other
- * statuses are not used yet.
+ *
+ * canMoveTo() is the one place that says which status may follow which:
+ *
+ *   draft  → placed, cancelled
+ *   placed → paid, cancelled
+ *   paid   → shipped, cancelled
+ *   shipped and cancelled are final.
  */
 enum OrderStatus: string
 {
@@ -17,9 +22,24 @@ enum OrderStatus: string
     // Submitted by the customer; its stock is reserved.
     case Placed = 'placed';
 
+    // The customer has paid.
     case Paid = 'paid';
 
+    // The goods have left the warehouse.
     case Shipped = 'shipped';
 
+    // Stopped before shipping.
     case Cancelled = 'cancelled';
+
+    public function canMoveTo(self $next): bool
+    {
+        $allowed = match ($this) {
+            self::Draft => [self::Placed, self::Cancelled],
+            self::Placed => [self::Paid, self::Cancelled],
+            self::Paid => [self::Shipped, self::Cancelled],
+            self::Shipped, self::Cancelled => [],
+        };
+
+        return in_array($next, $allowed, true);
+    }
 }

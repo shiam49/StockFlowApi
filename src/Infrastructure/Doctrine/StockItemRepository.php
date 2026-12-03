@@ -39,4 +39,16 @@ final readonly class StockItemRepository implements StockItemRepositoryInterface
         return $this->entityManager->find(StockItem::class, $productId->value, LockMode::PESSIMISTIC_WRITE)
             ?? throw StockItemNotFoundException::forProduct($productId);
     }
+
+    public function getManyForUpdate(array $productIds): array
+    {
+        usort($productIds, static fn(ProductId $a, ProductId $b): int => strcmp($a->value, $b->value));
+
+        $stockItems = [];
+        foreach ($productIds as $productId) {
+            $stockItems[$productId->value] = $this->getForUpdate($productId);
+        }
+
+        return $stockItems;
+    }
 }

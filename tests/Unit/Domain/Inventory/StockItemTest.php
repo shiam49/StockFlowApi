@@ -183,6 +183,51 @@ final class StockItemTest extends TestCase
         self::assertFalse($stockItem->canAdjustBy(-2));
     }
 
+    #[Test]
+    public function shipping_removes_reserved_units_from_stock_and_returns_the_movement(): void
+    {
+        $stockItem = new StockItem(self::product());
+        $stockItem->adjust(10, StockMovementReason::Received);
+        $stockItem->reserve(3);
+
+        $movement = $stockItem->ship(3);
+
+        self::assertSame(7, $stockItem->onHand());
+        self::assertSame(0, $stockItem->reserved());
+        self::assertSame(7, $stockItem->available());
+        self::assertSame(-3, $movement->quantityChange());
+        self::assertSame(StockMovementReason::Shipped, $movement->reason());
+        self::assertSame(7, $movement->onHandAfter());
+    }
+
+    #[Test]
+    public function it_refuses_to_ship_more_units_than_are_reserved(): void
+    {
+        $stockItem = new StockItem(self::product());
+        $stockItem->adjust(10, StockMovementReason::Received);
+        $stockItem->reserve(2);
+
+        try {
+            $stockItem->ship(3);
+            self::fail('Expected an InvalidArgumentException.');
+        } catch (InvalidArgumentException $exception) {
+            self::assertSame('Cannot ship 3 units: only 2 are reserved.', $exception->getMessage());
+            self::assertSame(10, $stockItem->onHand());
+            self::assertSame(2, $stockItem->reserved());
+        }
+    }
+
+    #[Test]
+    public function it_refuses_to_ship_less_than_one_unit(): void
+    {
+        $stockItem = new StockItem(self::product());
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The quantity to ship must be at least 1.');
+
+        $stockItem->ship(0);
+    }
+
     private static function product(): Product
     {
         return new Product(

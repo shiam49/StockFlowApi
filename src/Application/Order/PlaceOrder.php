@@ -6,18 +6,21 @@ namespace Makamay\StockFlow\Application\Order;
 
 use Makamay\StockFlow\Application\Inventory\StockItemRepositoryInterface;
 use Makamay\StockFlow\Application\Transaction\TransactionManager;
-use Makamay\StockFlow\Domain\Inventory\StockItem;
 use Makamay\StockFlow\Domain\Order\Order;
 use Makamay\StockFlow\Domain\Order\OrderId;
 use Makamay\StockFlow\Domain\Order\OrderLine;
+use Makamay\StockFlow\Domain\Order\OrderStatus;
+use Makamay\StockFlow\Domain\Product\ProductId;
 
 /**
- * Place a draft order and reserve stock for all items in one transaction.
+  * Place a draft order and reserve stock for all items in one transaction.
  * Either everything succeeds or nothing is saved.
  *
  * Concurrency: Lock the order and stock rows until commit.
  * Other requests must wait and will see the existing reservation,
  * preventing the same stock from being reserved twice.
+ * getManyForUpdate() locks the stock items sorted by
+ * product ID, so two orders sharing products can't deadlock.
  */
 final readonly class PlaceOrder
 {
@@ -29,8 +32,8 @@ final readonly class PlaceOrder
 
     /**
      * @throws OrderNotFoundException
-     * @throws OrderCannotBePlacedException        when the order is not a draft
-     * @throws InsufficientStockForOrderException when a line asks for more than is available
+     * @throws OrderStatusChangeNotAllowedException when the order is not a draft
+     * @throws InsufficientStockForOrderException   when a line asks for more than is available
      */
     public function handle(OrderId $id): Order
     {
@@ -39,18 +42,20 @@ final readonly class PlaceOrder
             // waits here and then sees that it is no longer a draft.
             $order = $this->orders->getForUpdate($id);
 
-            if (!$order->canBePlaced()) {
-                throw OrderCannotBePlacedException::notDraft($order);
+            if (!$order->canMoveTo(OrderStatus::Placed)) {
+                throw OrderStatusChangeNotAllowedException::for($order, OrderStatus::Placed);
             }
 
             $lines = $order->lines();
-            $stockItems = $this->lockStockItems($lines);
+            $stockItems = $this->stockItems->getManyForUpdate(
+                array_map(static fn(OrderLine $line): ProductId => $line->product()->id(), $lines),
+            );
 
             // Check every line before reserving anything, so the client
             // learns about all short lines at once.
             $problems = [];
             foreach ($lines as $position => $line) {
-                $stockItem = $stockItems[$position];
+                $stockItem = $stockItems[$line->product()->id()->value];
 
                 if (!$stockItem->canReserve($line->quantity())) {
                     $problems[$position] = sprintf(
@@ -65,38 +70,13 @@ final readonly class PlaceOrder
                 throw InsufficientStockForOrderException::withProblems($problems);
             }
 
-            foreach ($lines as $position => $line) {
-                $stockItems[$position]->reserve($line->quantity());
+            foreach ($lines as $line) {
+                $stockItems[$line->product()->id()->value]->reserve($line->quantity());
             }
 
             $order->place();
 
             return $order;
         });
-    }
-
-    /**
-     * Locks the stock item of every line, always in the same order: sorted
-     * by product ID. If one order locked product 1 then 2 while another
-     * locked 2 then 1, each could end up waiting for the other (a deadlock).
-     *
-     * @param list<OrderLine> $lines
-     *
-     * @return array<int, StockItem> stock item per line position
-     */
-    private function lockStockItems(array $lines): array
-    {
-        $sorted = $lines;
-        uasort(
-            $sorted,
-            static fn(OrderLine $a, OrderLine $b): int => strcmp($a->product()->id()->value, $b->product()->id()->value),
-        );
-
-        $stockItems = [];
-        foreach ($sorted as $position => $line) {
-            $stockItems[$position] = $this->stockItems->getForUpdate($line->product()->id());
-        }
-
-        return $stockItems;
     }
 }

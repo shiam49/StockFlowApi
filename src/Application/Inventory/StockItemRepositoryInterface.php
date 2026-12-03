@@ -8,10 +8,15 @@ use Makamay\StockFlow\Domain\Inventory\StockItem;
 use Makamay\StockFlow\Domain\Product\ProductId;
 
 /**
- * Stores and loads the stock item of each product.
+ * Stores and loads the stock item of each product. Use cases depend on this
+ * interface; Infrastructure provides the implementation.
  */
 interface StockItemRepositoryInterface
 {
+    /**
+     * Adds the stock item. It is written to the database when the
+     * surrounding TransactionManager::transactional() call commits.
+     */
     public function save(StockItem $stockItem): void;
 
     /**
@@ -28,4 +33,18 @@ interface StockItemRepositoryInterface
      * @throws StockItemNotFoundException
      */
     public function getForUpdate(ProductId $productId): StockItem;
+
+    /**
+     * Like getForUpdate(), for several products. The rows are always locked
+     * in the same order (sorted by product ID): if one request locked
+     * product 1 then 2 while another locked 2 then 1, each could end up
+     * waiting for the other (a deadlock).
+     *
+     * @param list<ProductId> $productIds
+     *
+     * @return array<string, StockItem> by product ID value
+     *
+     * @throws StockItemNotFoundException
+     */
+    public function getManyForUpdate(array $productIds): array;
 }

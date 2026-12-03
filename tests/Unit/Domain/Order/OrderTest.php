@@ -158,16 +158,21 @@ final class OrderTest extends TestCase
     }
 
     #[Test]
-    public function placing_a_draft_makes_it_placed(): void
+    public function an_order_goes_from_draft_to_placed_to_paid_to_shipped(): void
     {
         $order = $this->order();
         $order->addLine($this->product('TSH-BLK-M', 1999), 1);
 
-        self::assertTrue($order->canBePlaced());
+        self::assertTrue($order->canMoveTo(OrderStatus::Placed));
         $order->place();
-
         self::assertSame(OrderStatus::Placed, $order->status());
-        self::assertFalse($order->canBePlaced());
+
+        $order->pay();
+        self::assertSame(OrderStatus::Paid, $order->status());
+
+        $order->ship();
+        self::assertSame(OrderStatus::Shipped, $order->status());
+        self::assertFalse($order->canMoveTo(OrderStatus::Cancelled));
     }
 
     #[Test]
@@ -178,9 +183,52 @@ final class OrderTest extends TestCase
         $order->place();
 
         $this->expectException(DomainException::class);
-        $this->expectExceptionMessage('Only a draft order can be placed; this order is placed.');
+        $this->expectExceptionMessage("This order can't be placed: it is placed.");
 
         $order->place();
+    }
+
+    #[Test]
+    public function a_draft_cannot_be_paid(): void
+    {
+        $order = $this->order();
+
+        $this->expectException(DomainException::class);
+        $this->expectExceptionMessage("This order can't be paid: it is draft.");
+
+        $order->pay();
+    }
+
+    #[Test]
+    public function an_unpaid_order_cannot_be_shipped(): void
+    {
+        $order = $this->order();
+        $order->addLine($this->product('TSH-BLK-M', 1999), 1);
+        $order->place();
+
+        try {
+            $order->ship();
+            self::fail('Expected a DomainException.');
+        } catch (DomainException $exception) {
+            self::assertSame("This order can't be shipped: it is placed.", $exception->getMessage());
+            self::assertSame(OrderStatus::Placed, $order->status());
+        }
+    }
+
+    #[Test]
+    public function lines_can_only_be_added_to_a_draft(): void
+    {
+        $order = $this->order();
+        $order->addLine($this->product('TSH-BLK-M', 1999), 1);
+        $order->place();
+
+        try {
+            $order->addLine($this->product('MUG-WHT', 999), 1);
+            self::fail('Expected a DomainException.');
+        } catch (DomainException $exception) {
+            self::assertSame('Lines can only be added to a draft order; this order is placed.', $exception->getMessage());
+            self::assertCount(1, $order->lines());
+        }
     }
 
     private function order(): Order

@@ -37,4 +37,18 @@ final class StockMovementReasonTest extends TestCase
 
         StockMovementReason::fromString('Received');
     }
+
+    #[Test]
+    public function shipped_is_not_a_manual_reason(): void
+    {
+        self::assertSame(
+            [StockMovementReason::Received, StockMovementReason::Correction, StockMovementReason::Damaged],
+            StockMovementReason::manual(),
+        );
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('"shipped" is not a valid reason. Use one of: received, correction, damaged.');
+
+        StockMovementReason::fromString('shipped');
+    }
 }

@@ -20,15 +20,37 @@ enum StockMovementReason: string
     // Units were broken or lost.
     case Damaged = 'damaged';
 
+    // Units left with a shipped order. Recorded only by shipping an order.
+    case Shipped = 'shipped';
+
     /**
-     * @throws InvalidArgumentException when $value is not one of the reasons
+     * Reads a reason for a manual stock adjustment. "shipped" is not one:
+     * only shipping an order records it.
+     *
+     * @throws InvalidArgumentException when $value is not one of the manual reasons
      */
     public static function fromString(string $value): self
     {
-        return self::tryFrom($value) ?? throw new InvalidArgumentException(sprintf(
-            '"%s" is not a valid reason. Use one of: %s.',
-            $value,
-            implode(', ', array_map(static fn(self $reason): string => $reason->value, self::cases())),
-        ));
+        $reason = self::tryFrom($value);
+
+        if ($reason === null || $reason === self::Shipped) {
+            throw new InvalidArgumentException(sprintf(
+                '"%s" is not a valid reason. Use one of: %s.',
+                $value,
+                implode(', ', array_map(static fn(self $manual): string => $manual->value, self::manual())),
+            ));
+        }
+
+        return $reason;
+    }
+
+    /**
+     * The reasons a client may use for a manual adjustment.
+     *
+     * @return list<self>
+     */
+    public static function manual(): array
+    {
+        return [self::Received, self::Correction, self::Damaged];
     }
 }

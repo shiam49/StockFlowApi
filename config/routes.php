@@ -13,7 +13,9 @@ use Makamay\StockFlow\Http\Api\Action\GetProductAction;
 use Makamay\StockFlow\Http\Api\Action\GetStockAction;
 use Makamay\StockFlow\Http\Api\Action\HealthAction;
 use Makamay\StockFlow\Http\Api\Action\ListProductsAction;
+use Makamay\StockFlow\Http\Api\Action\PayOrderAction;
 use Makamay\StockFlow\Http\Api\Action\PlaceOrderAction;
+use Makamay\StockFlow\Http\Api\Action\ShipOrderAction;
 use Makamay\StockFlow\Http\Api\Action\UpdateProductAction;
 use Slim\App;
 use Slim\Routing\RouteCollectorProxy;
@@ -30,6 +32,8 @@ return function (App $app): void {
         $group->post('/customers', CreateCustomerAction::class);
         $group->post('/orders', CreateOrderAction::class);
         $group->post('/orders/{id}/place', PlaceOrderAction::class);
+        $group->post('/orders/{id}/pay', PayOrderAction::class);
+        $group->post('/orders/{id}/ship', ShipOrderAction::class);
         $group->get('/products', ListProductsAction::class);
         $group->post('/products', CreateProductAction::class);
         $group->get('/products/{id}', GetProductAction::class);

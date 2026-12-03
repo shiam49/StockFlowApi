@@ -24,7 +24,7 @@ final class PlaceOrderTest extends DatabaseHttpTestCase
 
         $response = $this->app->handle($this->createRequest('POST', '/v1/orders/' . $orderId . '/place'));
 
-        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        self::assertSame(200, $response->getStatusCode());
         $data = $this->decodeJsonResponse($response);
         self::assertSame($orderId, $data['id'] ?? null);
         self::assertSame('placed', $data['status'] ?? null);
@@ -73,7 +73,7 @@ final class PlaceOrderTest extends DatabaseHttpTestCase
         self::assertSame(409, $response->getStatusCode());
         $data = $this->decodeJsonResponse($response);
         self::assertSame(
-            sprintf('Order "%s" is placed; only a draft order can be placed.', $orderId),
+            sprintf('Order "%s" can\'t be placed: it is placed.', $orderId),
             $data['detail'] ?? null,
         );
         self::assertSame([10, 3], $this->stockOf($tshirtId));

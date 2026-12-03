@@ -16,8 +16,11 @@ use Makamay\StockFlow\Domain\Shared\Money;
 
 /**
  * A customer's order: lines of products with quantities. New orders are
- * drafts; place() submits a draft. All lines use the order's currency; the
- * total is calculated from the lines, so it can never disagree with them.
+ * drafts. All lines use the order's currency; the total is calculated from
+ * the lines, so it can never disagree with them.
+ *
+ * The status only changes through place(), pay() and ship(); each checks
+ * OrderStatus::canMoveTo(), so an order can't skip or go back a step.
  *
  * The lines are kept in a Doctrine Collection (doctrine/collections, a small
  * library that Doctrine needs to load the lines with the order); otherwise
@@ -26,6 +29,8 @@ use Makamay\StockFlow\Domain\Shared\Money;
  */
 final class Order
 {
+    // Stored as a string so Doctrine can map it with a built-in type;
+    // id() returns it as a value object.
     private readonly string $id;
 
     private readonly Customer $customer;
@@ -60,11 +65,19 @@ final class Order
      * already on the order, that line's quantity goes up instead (one line
      * per product; it keeps the price it was first added at).
      *
+     * @throws DomainException                 when the order is not a draft any more
      * @throws ProductCannotBeOrderedException when the product is inactive or priced in another currency
      * @throws InvalidArgumentException       when the quantity is less than 1
      */
     public function addLine(Product $product, int $quantity): OrderLine
     {
+        if ($this->status !== OrderStatus::Draft) {
+            throw new DomainException(sprintf(
+                'Lines can only be added to a draft order; this order is %s.',
+                $this->status->value,
+            ));
+        }
+
         if (!$product->isActive()) {
             throw ProductCannotBeOrderedException::inactive($product);
         }
@@ -88,29 +101,43 @@ final class Order
     }
 
     /**
-     * Whether place() accepts this order: only drafts can be placed.
+     * Whether the order may move to this status now (see OrderStatus).
      */
-    public function canBePlaced(): bool
+    public function canMoveTo(OrderStatus $next): bool
     {
-        return $this->status === OrderStatus::Draft;
+        return $this->status->canMoveTo($next);
     }
 
     /**
-     * Submits the draft. Reserving the stock for its lines is the caller's
-     * job (the PlaceOrder use case), in the same transaction.
+     * Submits the draft. Reserving the stock is the PlaceOrder use case's
+     * job, in the same transaction.
      *
      * @throws DomainException when the order is not a draft
      */
     public function place(): void
     {
-        if (!$this->canBePlaced()) {
-            throw new DomainException(sprintf(
-                'Only a draft order can be placed; this order is %s.',
-                $this->status->value,
-            ));
-        }
+        $this->moveTo(OrderStatus::Placed);
+    }
 
-        $this->status = OrderStatus::Placed;
+    /**
+     * Records that the customer has paid.
+     *
+     * @throws DomainException when the order is not placed
+     */
+    public function pay(): void
+    {
+        $this->moveTo(OrderStatus::Paid);
+    }
+
+    /**
+     * Records that the goods have left. Removing them from stock is the
+     * ShipOrder use case's job, in the same transaction.
+     *
+     * @throws DomainException when the order is not paid
+     */
+    public function ship(): void
+    {
+        $this->moveTo(OrderStatus::Shipped);
     }
 
     public function id(): OrderId
@@ -158,6 +185,22 @@ final class Order
         }
 
         return new Money($amount, $this->currency);
+    }
+
+    /**
+     * @throws DomainException when OrderStatus doesn't allow the move
+     */
+    private function moveTo(OrderStatus $next): void
+    {
+        if (!$this->canMoveTo($next)) {
+            throw new DomainException(sprintf(
+                'This order can\'t be %s: it is %s.',
+                $next->value,
+                $this->status->value,
+            ));
+        }
+
+        $this->status = $next;
     }
 
     private function lineFor(Product $product): ?OrderLine

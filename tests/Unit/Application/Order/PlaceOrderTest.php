@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Makamay\StockFlow\Tests\Unit\Application\Order;
 
 use Makamay\StockFlow\Application\Order\InsufficientStockForOrderException;
-use Makamay\StockFlow\Application\Order\OrderCannotBePlacedException;
 use Makamay\StockFlow\Application\Order\OrderNotFoundException;
+use Makamay\StockFlow\Application\Order\OrderStatusChangeNotAllowedException;
 use Makamay\StockFlow\Application\Order\PlaceOrder;
 use Makamay\StockFlow\Domain\Category\Category;
 use Makamay\StockFlow\Domain\Category\CategoryId;
@@ -112,10 +112,10 @@ final class PlaceOrderTest extends TestCase
 
         try {
             $this->useCase()->handle($order->id());
-            self::fail('Expected an OrderCannotBePlacedException.');
-        } catch (OrderCannotBePlacedException $exception) {
+            self::fail('Expected an OrderStatusChangeNotAllowedException.');
+        } catch (OrderStatusChangeNotAllowedException $exception) {
             self::assertSame(
-                sprintf('Order "%s" is placed; only a draft order can be placed.', $order->id()->value),
+                sprintf('Order "%s" can\'t be placed: it is placed.', $order->id()->value),
                 $exception->getMessage(),
             );
             $this->assertStock($tshirt, onHand: 10, reserved: 3);
