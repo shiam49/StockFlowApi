@@ -17,7 +17,8 @@ use Makamay\StockFlow\Domain\Product\ProductId;
  * The on-hand quantity only changes through adjust(), which returns a
  * StockMovement for the history. reserve() holds units for a placed order:
  * they stay on hand, but can no longer be ordered or removed. ship() sends
- * reserved units out: on hand and reserved both go down.
+ * reserved units out: on hand and reserved both go down. release() gives
+ * reserved units back when an order is cancelled.
  *
  * Plain PHP: the Doctrine mapping lives in
  * src/Infrastructure/Doctrine/Mapping/Makamay.StockFlow.Domain.Inventory.StockItem.dcm.xml.
@@ -129,6 +130,29 @@ final class StockItem
         $this->onHand -= $quantity;
 
         return new StockMovement(StockMovementId::generate(), $this->product, -$quantity, StockMovementReason::Shipped, $this->onHand);
+    }
+
+    /**
+     * Gives reserved units back (for a cancelled order): they are available
+     * again. On hand doesn't change, so no stock movement is recorded.
+     *
+     * @throws InvalidArgumentException when the quantity is less than 1 or more than is reserved
+     */
+    public function release(int $quantity): void
+    {
+        if ($quantity < 1) {
+            throw new InvalidArgumentException('The quantity to release must be at least 1.');
+        }
+
+        if ($quantity > $this->reserved) {
+            throw new InvalidArgumentException(sprintf(
+                'Cannot release %d units: only %d are reserved.',
+                $quantity,
+                $this->reserved,
+            ));
+        }
+
+        $this->reserved -= $quantity;
     }
 
     public function product(): Product

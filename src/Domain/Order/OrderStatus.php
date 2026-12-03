@@ -31,6 +31,15 @@ enum OrderStatus: string
     // Stopped before shipping.
     case Cancelled = 'cancelled';
 
+    /**
+     * Whether an order in this status holds reserved stock: from placing
+     * until it is shipped or cancelled.
+     */
+    public function holdsReservedStock(): bool
+    {
+        return $this === self::Placed || $this === self::Paid;
+    }
+
     public function canMoveTo(self $next): bool
     {
         $allowed = match ($this) {

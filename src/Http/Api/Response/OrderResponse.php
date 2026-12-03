@@ -21,6 +21,7 @@ final class OrderResponse
      *     status: string,
      *     currency: string,
      *     createdAt: string,
+     *     cancelReason: string|null,
      *     lines: list<array{productId: string, quantity: int, unitPrice: array{amount: int, currency: string}, total: array{amount: int, currency: string}}>,
      *     total: array{amount: int, currency: string},
      * }
@@ -33,6 +34,7 @@ final class OrderResponse
             'status' => $order->status()->value,
             'currency' => $order->currency(),
             'createdAt' => $order->createdAt()->format(DATE_ATOM),
+            'cancelReason' => $order->cancelReason(),
             'lines' => array_map(
                 static fn(OrderLine $line): array => [
                     'productId' => $line->product()->id()->value,

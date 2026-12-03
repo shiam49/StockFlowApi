@@ -32,6 +32,18 @@ final class OrderStatusTest extends TestCase
         );
     }
 
+    #[Test]
+    public function only_placed_and_paid_orders_hold_reserved_stock(): void
+    {
+        self::assertSame(
+            ['draft' => false, 'placed' => true, 'paid' => true, 'shipped' => false, 'cancelled' => false],
+            array_combine(
+                array_map(static fn(OrderStatus $status): string => $status->value, OrderStatus::cases()),
+                array_map(static fn(OrderStatus $status): bool => $status->holdsReservedStock(), OrderStatus::cases()),
+            ),
+        );
+    }
+
     /**
      * @return iterable<string, array{OrderStatus, OrderStatus}>
      */

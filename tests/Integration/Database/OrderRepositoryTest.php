@@ -155,6 +155,20 @@ final class OrderRepositoryTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function the_cancel_reason_is_saved_and_loaded(): void
+    {
+        $order = new Order(OrderId::generate(), $this->customer, 'EUR');
+        $order->cancel('The customer changed their mind.');
+        $this->repository->save($order);
+        $this->flushAndForget();
+
+        $loaded = $this->repository->get($order->id());
+
+        self::assertSame(OrderStatus::Cancelled, $loaded->status());
+        self::assertSame('The customer changed their mind.', $loaded->cancelReason());
+    }
+
+    #[Test]
     public function get_throws_when_the_order_does_not_exist(): void
     {
         $this->expectException(OrderNotFoundException::class);

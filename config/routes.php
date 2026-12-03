@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Makamay\StockFlow\Http\Api\Action\ActivateProductAction;
 use Makamay\StockFlow\Http\Api\Action\AdjustStockAction;
+use Makamay\StockFlow\Http\Api\Action\CancelOrderAction;
 use Makamay\StockFlow\Http\Api\Action\CreateCategoryAction;
 use Makamay\StockFlow\Http\Api\Action\CreateCustomerAction;
 use Makamay\StockFlow\Http\Api\Action\CreateOrderAction;
@@ -34,6 +35,7 @@ return function (App $app): void {
         $group->post('/orders/{id}/place', PlaceOrderAction::class);
         $group->post('/orders/{id}/pay', PayOrderAction::class);
         $group->post('/orders/{id}/ship', ShipOrderAction::class);
+        $group->post('/orders/{id}/cancel', CancelOrderAction::class);
         $group->get('/products', ListProductsAction::class);
         $group->post('/products', CreateProductAction::class);
         $group->get('/products/{id}', GetProductAction::class);

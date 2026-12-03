@@ -231,6 +231,61 @@ final class OrderTest extends TestCase
         }
     }
 
+    #[Test]
+    public function cancelling_keeps_the_trimmed_reason(): void
+    {
+        $order = $this->order();
+        $order->addLine($this->product('TSH-BLK-M', 1999), 1);
+        $order->place();
+
+        $order->cancel('  The customer changed their mind.  ');
+
+        self::assertSame(OrderStatus::Cancelled, $order->status());
+        self::assertSame('The customer changed their mind.', $order->cancelReason());
+    }
+
+    #[Test]
+    public function a_draft_can_be_cancelled_without_a_reason(): void
+    {
+        $order = $this->order();
+
+        $order->cancel();
+
+        self::assertSame(OrderStatus::Cancelled, $order->status());
+        self::assertNull($order->cancelReason());
+    }
+
+    #[Test]
+    public function a_shipped_order_cannot_be_cancelled(): void
+    {
+        $order = $this->order();
+        $order->addLine($this->product('TSH-BLK-M', 1999), 1);
+        $order->place();
+        $order->pay();
+        $order->ship();
+
+        $this->expectException(DomainException::class);
+        $this->expectExceptionMessage("This order can't be cancelled: it is shipped.");
+
+        $order->cancel();
+    }
+
+    #[Test]
+    public function an_empty_or_too_long_reason_is_refused_and_the_order_stays_as_it_was(): void
+    {
+        $order = $this->order();
+
+        foreach (['   ', str_repeat('x', 501)] as $reason) {
+            try {
+                $order->cancel($reason);
+                self::fail('Expected an InvalidArgumentException.');
+            } catch (InvalidArgumentException $exception) {
+                self::assertSame('The cancel reason must be 1 to 500 characters.', $exception->getMessage());
+                self::assertSame(OrderStatus::Draft, $order->status());
+            }
+        }
+    }
+
     private function order(): Order
     {
         return new Order(OrderId::generate(), $this->customer, 'EUR');

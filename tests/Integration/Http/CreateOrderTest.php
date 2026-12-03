@@ -44,6 +44,7 @@ final class CreateOrderTest extends DatabaseHttpTestCase
             'customerId' => $customerId,
             'status' => 'draft',
             'currency' => 'EUR',
+            'cancelReason' => null,
             'lines' => [
                 [
                     'productId' => $tshirtId,

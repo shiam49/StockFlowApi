@@ -19,8 +19,8 @@ use Makamay\StockFlow\Domain\Shared\Money;
  * drafts. All lines use the order's currency; the total is calculated from
  * the lines, so it can never disagree with them.
  *
- * The status only changes through place(), pay() and ship(); each checks
- * OrderStatus::canMoveTo(), so an order can't skip or go back a step.
+ * The status only changes through place(), pay(), ship() and cancel(); each
+ * checks OrderStatus::canMoveTo(), so an order can't skip or go back a step.
  *
  * The lines are kept in a Doctrine Collection (doctrine/collections, a small
  * library that Doctrine needs to load the lines with the order); otherwise
@@ -29,6 +29,8 @@ use Makamay\StockFlow\Domain\Shared\Money;
  */
 final class Order
 {
+    public const int CANCEL_REASON_MAX_LENGTH = 500;
+
     // Stored as a string so Doctrine can map it with a built-in type;
     // id() returns it as a value object.
     private readonly string $id;
@@ -40,6 +42,8 @@ final class Order
     private OrderStatus $status;
 
     private readonly DateTimeImmutable $createdAt;
+
+    private ?string $cancelReason = null;
 
     /** @var Collection<int, OrderLine> */
     private Collection $lines;
@@ -140,6 +144,32 @@ final class Order
         $this->moveTo(OrderStatus::Shipped);
     }
 
+    /**
+     * Stops the order. Releasing its reserved stock is the CancelOrder use
+     * case's job, in the same transaction.
+     *
+     * @param string|null $reason why it was cancelled, if the client gave a reason
+     *
+     * @throws DomainException          when the order is shipped or already cancelled
+     * @throws InvalidArgumentException when the reason is empty or longer than 500 characters
+     */
+    public function cancel(?string $reason = null): void
+    {
+        if ($reason !== null) {
+            $reason = trim($reason);
+
+            if ($reason === '' || mb_strlen($reason) > self::CANCEL_REASON_MAX_LENGTH) {
+                throw new InvalidArgumentException(sprintf(
+                    'The cancel reason must be 1 to %d characters.',
+                    self::CANCEL_REASON_MAX_LENGTH,
+                ));
+            }
+        }
+
+        $this->moveTo(OrderStatus::Cancelled);
+        $this->cancelReason = $reason;
+    }
+
     public function id(): OrderId
     {
         return OrderId::fromString($this->id);
@@ -163,6 +193,14 @@ final class Order
     public function createdAt(): DateTimeImmutable
     {
         return $this->createdAt;
+    }
+
+    /**
+     * Why the order was cancelled; null when it isn't cancelled or no reason was given.
+     */
+    public function cancelReason(): ?string
+    {
+        return $this->cancelReason;
     }
 
     /**

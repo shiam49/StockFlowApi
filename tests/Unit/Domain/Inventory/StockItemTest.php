@@ -228,6 +228,38 @@ final class StockItemTest extends TestCase
         $stockItem->ship(0);
     }
 
+    #[Test]
+    public function releasing_makes_reserved_units_available_again(): void
+    {
+        $stockItem = new StockItem(self::product());
+        $stockItem->adjust(10, StockMovementReason::Received);
+        $stockItem->reserve(4);
+
+        $stockItem->release(4);
+
+        self::assertSame(10, $stockItem->onHand());
+        self::assertSame(0, $stockItem->reserved());
+        self::assertSame(10, $stockItem->available());
+    }
+
+    #[Test]
+    public function it_refuses_to_release_more_units_than_are_reserved_or_less_than_one(): void
+    {
+        $stockItem = new StockItem(self::product());
+        $stockItem->adjust(10, StockMovementReason::Received);
+        $stockItem->reserve(2);
+
+        foreach ([[3, 'Cannot release 3 units: only 2 are reserved.'], [0, 'The quantity to release must be at least 1.']] as [$quantity, $message]) {
+            try {
+                $stockItem->release($quantity);
+                self::fail('Expected an InvalidArgumentException.');
+            } catch (InvalidArgumentException $exception) {
+                self::assertSame($message, $exception->getMessage());
+                self::assertSame(2, $stockItem->reserved());
+            }
+        }
+    }
+
     private static function product(): Product
     {
         return new Product(

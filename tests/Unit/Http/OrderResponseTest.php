@@ -38,6 +38,7 @@ final class OrderResponseTest extends TestCase
             'status' => 'draft',
             'currency' => 'EUR',
             'createdAt' => $order->createdAt()->format(DATE_ATOM),
+            'cancelReason' => null,
             'lines' => [
                 [
                     'productId' => $tshirt->id()->value,
