@@ -28,4 +28,14 @@ interface OrderRepositoryInterface
      * @throws OrderNotFoundException
      */
     public function getForUpdate(OrderId $id): Order;
+
+    /**
+     * One page of matching orders, newest first, with their lines.
+     *
+     * @param positive-int $limit  at most this many orders
+     * @param OrderId|null $before continue with the orders older than this one (the previous page's last)
+     *
+     * @return list<Order>
+     */
+    public function search(OrderFilter $filter, int $limit, ?OrderId $before = null): array;
 }

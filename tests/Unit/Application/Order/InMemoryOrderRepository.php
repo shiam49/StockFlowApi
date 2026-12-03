@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Makamay\StockFlow\Tests\Unit\Application\Order;
 
+use Makamay\StockFlow\Application\Order\OrderFilter;
 use Makamay\StockFlow\Application\Order\OrderNotFoundException;
 use Makamay\StockFlow\Application\Order\OrderRepositoryInterface;
 use Makamay\StockFlow\Domain\Order\Order;
@@ -43,5 +44,18 @@ final class InMemoryOrderRepository implements OrderRepositoryInterface
         $this->lockedOrderIds[] = $id->value;
 
         return $this->get($id);
+    }
+
+    public function search(OrderFilter $filter, int $limit, ?OrderId $before = null): array
+    {
+        $found = array_filter(
+            $this->saved,
+            static fn(Order $order): bool => ($filter->customerId === null || $order->customer()->id()->value === $filter->customerId->value)
+                && ($filter->status === null || $order->status() === $filter->status)
+                && ($before === null || $order->id()->value < $before->value),
+        );
+        usort($found, static fn(Order $a, Order $b): int => $b->id()->value <=> $a->id()->value);
+
+        return array_slice($found, 0, $limit);
     }
 }

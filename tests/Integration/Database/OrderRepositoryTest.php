@@ -6,6 +6,7 @@ namespace Makamay\StockFlow\Tests\Integration\Database;
 
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Faker\Factory;
+use Makamay\StockFlow\Application\Order\OrderFilter;
 use Makamay\StockFlow\Application\Order\OrderNotFoundException;
 use Makamay\StockFlow\Domain\Category\Category;
 use Makamay\StockFlow\Domain\Category\CategoryId;
@@ -169,6 +170,43 @@ final class OrderRepositoryTest extends DatabaseTestCase
     }
 
     #[Test]
+    public function search_returns_orders_newest_first_with_their_lines(): void
+    {
+        $older = $this->savedOrder([[$this->tshirt, 2], [$this->mug, 1]]);
+        $newer = $this->savedOrder([[$this->mug, 3]]);
+        $this->flushAndForget();
+
+        $orders = $this->repository->search(new OrderFilter(), 10);
+
+        self::assertSame([$newer->id()->value, $older->id()->value], self::ids($orders));
+        self::assertSame(
+            [[$this->tshirt->id()->value, 2], [$this->mug->id()->value, 1]],
+            array_map(static fn(OrderLine $line): array => [$line->product()->id()->value, $line->quantity()], $orders[1]->lines()),
+        );
+        self::assertSame(2550, $orders[0]->total()->amount);
+    }
+
+    #[Test]
+    public function search_filters_by_customer_and_status_and_continues_before_a_given_order(): void
+    {
+        $faker = Factory::create();
+        $otherCustomer = new Customer(CustomerId::generate(), $faker->name(), Email::fromString('other-' . $faker->safeEmail()));
+        $this->entityManager->persist($otherCustomer);
+
+        $first = $this->savedOrder([[$this->tshirt, 1]]);
+        $second = $this->savedOrder([[$this->tshirt, 1]], $otherCustomer);
+        $third = $this->savedOrder([[$this->mug, 1]]);
+        $third->place();
+        $this->flushAndForget();
+
+        self::assertSame([$third->id()->value, $first->id()->value], self::ids($this->repository->search(new OrderFilter($this->customer->id()), 10)));
+        self::assertSame([$third->id()->value], self::ids($this->repository->search(new OrderFilter(status: OrderStatus::Placed), 10)));
+        self::assertSame([$third->id()->value, $second->id()->value], self::ids($this->repository->search(new OrderFilter(), 2)));
+        self::assertSame([$first->id()->value], self::ids($this->repository->search(new OrderFilter(), 2, $second->id())));
+        self::assertSame([], $this->repository->search(new OrderFilter(status: OrderStatus::Shipped), 10));
+    }
+
+    #[Test]
     public function get_throws_when_the_order_does_not_exist(): void
     {
         $this->expectException(OrderNotFoundException::class);
@@ -191,6 +229,32 @@ final class OrderRepositoryTest extends DatabaseTestCase
             'INSERT INTO order_lines (id, order_id, product_id, quantity, unit_price_amount, unit_price_currency) VALUES (?, ?, ?, 1, 1999, ?)',
             [OrderLineId::generate()->value, $order->id()->value, $this->tshirt->id()->value, 'EUR'],
         );
+    }
+
+    /**
+     * A draft order with these lines, saved but not flushed yet.
+     *
+     * @param list<array{Product, int}> $lines product and quantity
+     */
+    private function savedOrder(array $lines, ?Customer $customer = null): Order
+    {
+        $order = new Order(OrderId::generate(), $customer ?? $this->customer, 'EUR');
+        foreach ($lines as [$product, $quantity]) {
+            $order->addLine($product, $quantity);
+        }
+        $this->repository->save($order);
+
+        return $order;
+    }
+
+    /**
+     * @param list<Order> $orders
+     *
+     * @return list<string>
+     */
+    private static function ids(array $orders): array
+    {
+        return array_map(static fn(Order $order): string => $order->id()->value, $orders);
     }
 
     /**
