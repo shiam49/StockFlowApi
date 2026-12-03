@@ -12,6 +12,8 @@ interface TransactionManager
 {
     /**
      * Commits when $operation returns; rolls back and rethrows when it throws.
+     * When another request saved the same unique value at the same moment,
+     * it throws a ConflictingWriteException instead of the database's error.
      *
      * @template T
      *

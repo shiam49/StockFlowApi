@@ -14,8 +14,10 @@ use Doctrine\ORM\Events;
 use Doctrine\ORM\ORMSetup;
 use Makamay\StockFlow\Application\Cache\CacheInterface;
 use Makamay\StockFlow\Application\Category\CategoryRepositoryInterface;
+use Makamay\StockFlow\Application\Customer\CustomerRepositoryInterface;
 use Makamay\StockFlow\Application\Inventory\StockItemRepositoryInterface;
 use Makamay\StockFlow\Application\Inventory\StockMovementRepositoryInterface;
+use Makamay\StockFlow\Application\Order\IdempotencyKeyRepositoryInterface;
 use Makamay\StockFlow\Application\Order\OrderRepositoryInterface;
 use Makamay\StockFlow\Application\Product\CachedProductReader;
 use Makamay\StockFlow\Application\Product\ProductReader;
@@ -25,8 +27,10 @@ use Makamay\StockFlow\Application\Transaction\TransactionManager;
 use Makamay\StockFlow\Http\Api\Action\HealthAction;
 use Makamay\StockFlow\Http\Api\Response\JsonResponseWriter;
 use Makamay\StockFlow\Infrastructure\Doctrine\CategoryRepository;
+use Makamay\StockFlow\Infrastructure\Doctrine\CustomerRepository;
 use Makamay\StockFlow\Infrastructure\Doctrine\DatabaseHealthCheck;
 use Makamay\StockFlow\Infrastructure\Doctrine\DoctrineTransactionManager;
+use Makamay\StockFlow\Infrastructure\Doctrine\IdempotencyKeyRepository;
 use Makamay\StockFlow\Infrastructure\Doctrine\OrderRepository;
 use Makamay\StockFlow\Infrastructure\Doctrine\ProductCacheInvalidator;
 use Makamay\StockFlow\Infrastructure\Doctrine\ProductRepository;
@@ -155,7 +159,9 @@ return [
     ProductRepositoryInterface::class => get(ProductRepository::class),
     StockItemRepositoryInterface::class => get(StockItemRepository::class),
     StockMovementRepositoryInterface::class => get(StockMovementRepository::class),
+    CustomerRepositoryInterface::class => get(CustomerRepository::class),
     OrderRepositoryInterface::class => get(OrderRepository::class),
+    IdempotencyKeyRepositoryInterface::class => get(IdempotencyKeyRepository::class),
 
     // The cache is stored in Redis.
     CacheInterface::class => get(RedisCache::class),

@@ -7,6 +7,7 @@ namespace Makamay\StockFlow\Tests\Unit\Application\Order;
 use InvalidArgumentException;
 use Makamay\StockFlow\Application\Customer\CustomerNotFoundException;
 use Makamay\StockFlow\Application\Order\CreateOrder;
+use Makamay\StockFlow\Application\Order\IdempotencyKeyReusedException;
 use Makamay\StockFlow\Application\Order\InvalidOrderLinesException;
 use Makamay\StockFlow\Application\Order\OrderLineInput;
 use Makamay\StockFlow\Domain\Category\Category;
@@ -37,6 +38,8 @@ final class CreateOrderTest extends TestCase
 
     private InMemoryOrderRepository $orders;
 
+    private InMemoryIdempotencyKeyRepository $idempotencyKeys;
+
     private Customer $customer;
 
     private Category $category;
@@ -46,6 +49,7 @@ final class CreateOrderTest extends TestCase
         $this->customers = new InMemoryCustomerRepository();
         $this->products = new InMemoryProductRepository();
         $this->orders = new InMemoryOrderRepository();
+        $this->idempotencyKeys = new InMemoryIdempotencyKeyRepository();
 
         $this->customer = new Customer(CustomerId::generate(), 'Ada Lovelace', Email::fromString('ada@example.com'));
         $this->customers->save($this->customer);
@@ -58,10 +62,11 @@ final class CreateOrderTest extends TestCase
         $tshirt = $this->product('TSH-BLK-M', 1999);
         $mug = $this->product('MUG-WHT', 850);
 
-        $order = $this->useCase()->handle($this->customer->id(), [
+        $result = $this->useCase()->handle($this->customer->id(), [
             new OrderLineInput($tshirt->id(), 2),
             new OrderLineInput($mug->id(), 1),
         ]);
+        $order = $result->order;
 
         self::assertSame($this->customer, $order->customer());
         self::assertSame(OrderStatus::Draft, $order->status());
@@ -72,6 +77,8 @@ final class CreateOrderTest extends TestCase
         );
         self::assertEquals(new Money(2 * 1999 + 850, 'EUR'), $order->total());
         self::assertSame([$order], $this->orders->saved);
+        self::assertFalse($result->replayed);
+        self::assertSame([], $this->idempotencyKeys->saved);
     }
 
     #[Test]
@@ -82,7 +89,7 @@ final class CreateOrderTest extends TestCase
         $order = $this->useCase()->handle($this->customer->id(), [
             new OrderLineInput($tshirt->id(), 2),
             new OrderLineInput($tshirt->id(), 3),
-        ]);
+        ])->order;
 
         self::assertCount(1, $order->lines());
         self::assertSame(5, $order->lines()[0]->quantity());
@@ -148,6 +155,70 @@ final class CreateOrderTest extends TestCase
         $this->useCase()->handle($this->customer->id(), []);
     }
 
+    #[Test]
+    public function it_saves_the_idempotency_key_with_the_new_order(): void
+    {
+        $tshirt = $this->product('TSH-BLK-M', 1999);
+
+        $result = $this->useCase()->handle($this->customer->id(), [new OrderLineInput($tshirt->id(), 1)], 'key-1');
+
+        self::assertFalse($result->replayed);
+        self::assertSame($result->order, $this->idempotencyKeys->find('key-1')?->order());
+    }
+
+    #[Test]
+    public function the_same_key_and_request_again_returns_the_first_order_without_creating_another(): void
+    {
+        $tshirt = $this->product('TSH-BLK-M', 1999);
+        $lines = [new OrderLineInput($tshirt->id(), 2)];
+        $first = $this->useCase()->handle($this->customer->id(), $lines, 'key-1');
+
+        $again = $this->useCase()->handle($this->customer->id(), [new OrderLineInput($tshirt->id(), 2)], 'key-1');
+
+        self::assertTrue($again->replayed);
+        self::assertSame($first->order, $again->order);
+        self::assertCount(1, $this->orders->saved);
+    }
+
+    #[Test]
+    public function the_same_key_with_a_different_request_is_refused_and_creates_nothing(): void
+    {
+        $tshirt = $this->product('TSH-BLK-M', 1999);
+        $this->useCase()->handle($this->customer->id(), [new OrderLineInput($tshirt->id(), 2)], 'key-1');
+
+        try {
+            $this->useCase()->handle($this->customer->id(), [new OrderLineInput($tshirt->id(), 3)], 'key-1');
+            self::fail('Expected an IdempotencyKeyReusedException.');
+        } catch (IdempotencyKeyReusedException $exception) {
+            self::assertSame('The Idempotency-Key "key-1" was already used for a different order.', $exception->getMessage());
+            self::assertCount(1, $this->orders->saved);
+        }
+    }
+
+    #[Test]
+    public function different_keys_create_different_orders(): void
+    {
+        $tshirt = $this->product('TSH-BLK-M', 1999);
+        $lines = [new OrderLineInput($tshirt->id(), 1)];
+
+        $first = $this->useCase()->handle($this->customer->id(), $lines, 'key-1');
+        $second = $this->useCase()->handle($this->customer->id(), $lines, 'key-2');
+
+        self::assertNotSame($first->order, $second->order);
+        self::assertCount(2, $this->orders->saved);
+    }
+
+    #[Test]
+    public function a_failed_request_does_not_use_up_its_key(): void
+    {
+        try {
+            $this->useCase()->handle($this->customer->id(), [new OrderLineInput(ProductId::generate(), 1)], 'key-1');
+            self::fail('Expected an InvalidOrderLinesException.');
+        } catch (InvalidOrderLinesException) {
+            self::assertSame([], $this->idempotencyKeys->saved);
+        }
+    }
+
     private function product(string $sku, int $priceInCents): Product
     {
         $product = new Product(ProductId::generate(), Sku::fromString($sku), 'Product ' . $sku, new Money($priceInCents, 'EUR'), $this->category);
@@ -158,6 +229,6 @@ final class CreateOrderTest extends TestCase
 
     private function useCase(): CreateOrder
     {
-        return new CreateOrder($this->customers, $this->products, $this->orders, new InMemoryTransactionManager());
+        return new CreateOrder($this->customers, $this->products, $this->orders, $this->idempotencyKeys, new InMemoryTransactionManager());
     }
 }

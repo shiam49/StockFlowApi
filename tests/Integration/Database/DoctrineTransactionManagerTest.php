@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Makamay\StockFlow\Tests\Integration\Database;
 
+use Makamay\StockFlow\Application\Transaction\ConflictingWriteException;
 use Makamay\StockFlow\Infrastructure\Doctrine\DoctrineTransactionManager;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
@@ -22,7 +23,7 @@ final class DoctrineTransactionManagerTest extends DatabaseTestCase
         // A temporary table does not end the open transaction (normal
         // CREATE TABLE would) and disappears when the connection closes.
         $this->entityManager->getConnection()->executeStatement(
-            'CREATE TEMPORARY TABLE transaction_test (id INT NOT NULL)',
+            'CREATE TEMPORARY TABLE transaction_test (id INT NOT NULL, PRIMARY KEY (id))',
         );
     }
 
@@ -50,6 +51,23 @@ final class DoctrineTransactionManagerTest extends DatabaseTestCase
         }
 
         self::assertSame(0, $this->countRows());
+    }
+
+    #[Test]
+    public function a_unique_index_violation_becomes_a_conflicting_write_exception(): void
+    {
+        $manager = new DoctrineTransactionManager($this->entityManager);
+        $this->insertRow();
+
+        try {
+            // Like a second request saving the same unique value.
+            $manager->transactional(fn(): int|string => $this->insertRow());
+            self::fail('Expected a ConflictingWriteException.');
+        } catch (ConflictingWriteException $exception) {
+            self::assertSame('Another request saved conflicting data at the same moment. Please retry.', $exception->getMessage());
+        }
+
+        self::assertSame(1, $this->countRows());
     }
 
     /**
