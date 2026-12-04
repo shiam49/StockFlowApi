@@ -11,8 +11,10 @@ use Makamay\StockFlow\Application\Cache\CacheInterface;
 use Makamay\StockFlow\Application\Product\CachedProductReader;
 use Makamay\StockFlow\Application\Product\ProductReaderInterface;
 use Makamay\StockFlow\Application\Transaction\TransactionManager;
+use Makamay\StockFlow\Application\User\PasswordHasherInterface;
 use Makamay\StockFlow\Infrastructure\Doctrine\DoctrineTransactionManager;
 use Makamay\StockFlow\Infrastructure\Redis\RedisCache;
+use Makamay\StockFlow\Infrastructure\Security\Argon2idPasswordHasher;
 use Monolog\Level;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -140,6 +142,15 @@ final class ContainerTest extends TestCase
         self::assertInstanceOf(ContainerInterface::class, $container);
 
         self::assertInstanceOf(CachedProductReader::class, $container->get(ProductReaderInterface::class));
+    }
+
+    #[Test]
+    public function container_provides_the_argon2id_password_hasher(): void
+    {
+        $container = require dirname(__DIR__, 2) . '/config/bootstrap.php';
+        self::assertInstanceOf(ContainerInterface::class, $container);
+
+        self::assertInstanceOf(Argon2idPasswordHasher::class, $container->get(PasswordHasherInterface::class));
     }
 
     /**

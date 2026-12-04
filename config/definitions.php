@@ -24,6 +24,8 @@ use Makamay\StockFlow\Application\Product\ProductReader;
 use Makamay\StockFlow\Application\Product\ProductReaderInterface;
 use Makamay\StockFlow\Application\Product\ProductRepositoryInterface;
 use Makamay\StockFlow\Application\Transaction\TransactionManager;
+use Makamay\StockFlow\Application\User\PasswordHasherInterface;
+use Makamay\StockFlow\Application\User\UserRepositoryInterface;
 use Makamay\StockFlow\Http\Api\Action\HealthAction;
 use Makamay\StockFlow\Http\Api\Response\JsonResponseWriter;
 use Makamay\StockFlow\Infrastructure\Doctrine\CategoryRepository;
@@ -36,8 +38,10 @@ use Makamay\StockFlow\Infrastructure\Doctrine\ProductCacheInvalidator;
 use Makamay\StockFlow\Infrastructure\Doctrine\ProductRepository;
 use Makamay\StockFlow\Infrastructure\Doctrine\StockItemRepository;
 use Makamay\StockFlow\Infrastructure\Doctrine\StockMovementRepository;
+use Makamay\StockFlow\Infrastructure\Doctrine\UserRepository;
 use Makamay\StockFlow\Infrastructure\Redis\RedisCache;
 use Makamay\StockFlow\Infrastructure\Redis\RedisHealthCheck;
+use Makamay\StockFlow\Infrastructure\Security\Argon2idPasswordHasher;
 use Monolog\Formatter\LineFormatter;
 use Monolog\Handler\StreamHandler;
 use Monolog\Level;
@@ -162,6 +166,11 @@ return [
     CustomerRepositoryInterface::class => get(CustomerRepository::class),
     OrderRepositoryInterface::class => get(OrderRepository::class),
     IdempotencyKeyRepositoryInterface::class => get(IdempotencyKeyRepository::class),
+    UserRepositoryInterface::class => get(UserRepository::class),
+
+    // Passwords are hashed with Argon2id.
+    PasswordHasherInterface::class => get(Argon2idPasswordHasher::class),
+
 
     // The cache is stored in Redis.
     CacheInterface::class => get(RedisCache::class),

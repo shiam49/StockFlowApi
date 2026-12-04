@@ -18,6 +18,7 @@ use Makamay\StockFlow\Http\Api\Action\ListOrdersAction;
 use Makamay\StockFlow\Http\Api\Action\ListProductsAction;
 use Makamay\StockFlow\Http\Api\Action\PayOrderAction;
 use Makamay\StockFlow\Http\Api\Action\PlaceOrderAction;
+use Makamay\StockFlow\Http\Api\Action\RegisterAction;
 use Makamay\StockFlow\Http\Api\Action\ShipOrderAction;
 use Makamay\StockFlow\Http\Api\Action\UpdateProductAction;
 use Slim\App;
@@ -31,6 +32,7 @@ return function (App $app): void {
     // REST API version 1
     $app->group('/v1', function (RouteCollectorProxy $group): void {
         $group->get('/health', HealthAction::class);
+        $group->post('/register', RegisterAction::class);
         $group->post('/categories', CreateCategoryAction::class);
         $group->post('/customers', CreateCustomerAction::class);
         $group->get('/orders', ListOrdersAction::class);
