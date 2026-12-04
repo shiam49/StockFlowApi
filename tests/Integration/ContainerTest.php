@@ -63,6 +63,10 @@ final class ContainerTest extends TestCase
                 'database' => 1,
                 'prefix' => self::env('REDIS_PREFIX'),
             ],
+            'jwt' => [
+                'secret' => 'test-only-secret-at-least-32-bytes-long',
+                'ttl_seconds' => (int) self::env('JWT_TTL_SECONDS'),
+            ],
             'logger' => [
                 'name' => 'stockflow',
                 'stream' => 'php://memory',

@@ -21,14 +21,19 @@ final class InMemoryUserRepository implements UserRepositoryInterface
         $this->saved[] = $user;
     }
 
-    public function existsWithEmail(Email $email): bool
+    public function findByEmail(Email $email): ?User
     {
         foreach ($this->saved as $user) {
             if ($user->email()->value === $email->value) {
-                return true;
+                return $user;
             }
         }
 
-        return false;
+        return null;
+    }
+
+    public function existsWithEmail(Email $email): bool
+    {
+        return $this->findByEmail($email) !== null;
     }
 }

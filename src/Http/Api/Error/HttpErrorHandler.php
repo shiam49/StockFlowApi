@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Makamay\StockFlow\Http\Api\Error;
 
+use Makamay\StockFlow\Application\Exception\AuthenticationException;
 use Makamay\StockFlow\Application\Exception\ConflictException;
 use Makamay\StockFlow\Application\Exception\NotFoundException;
 use Makamay\StockFlow\Http\Api\Validation\ValidationException;
@@ -14,19 +15,18 @@ use Slim\Handlers\ErrorHandler;
 use Throwable;
 
 /**
- * Turns every exception into a JSON error response in the
- * RFC 9457 "Problem Details" format (application/problem+json):
+ * Converts exceptions into JSON error responses using RFC 9457.
  *
- *     {"type": "about:blank", "title": "Not Found", "status": 404, "detail": "Not found."}
+ * Slim handles its own status codes (404, 405, 500, etc.).
+ * Application exceptions are mapped as follows:
  *
- * Extends Slim's handler, like the official Slim Skeleton, so Slim still
- * works out the status code for its own exceptions (404, 405, 500, ...).
- * The application's exceptions are mapped in determineStatusCode():
- * validation errors get 422 with an "errors" object (messages per field).
+ * - Invalid request: 422 with field errors
+ * - Not found: 404
+ * - Login failed: 401 with WWW-Authenticate header
+ * - Conflict: 409 with field errors when applicable
  *
- * Logging (when logErrors is true in config/app.php): only server errors
- * (5xx) are logged, as "error" with the exception in the context. Client
- * errors (4xx) are the client's mistake, not a problem in the app.
+ * Only server errors (5xx) are logged.
+ * Logging is enabled via logErrors in config/app.php.
  */
 final class HttpErrorHandler extends ErrorHandler
 {
@@ -54,6 +54,7 @@ final class HttpErrorHandler extends ErrorHandler
     {
         return match (true) {
             $this->exception instanceof ValidationException => 422,
+            $this->exception instanceof AuthenticationException => 401,
             $this->exception instanceof NotFoundException => 404,
             $this->exception instanceof ConflictException => 409,
             default => parent::determineStatusCode(),
@@ -99,6 +100,11 @@ final class HttpErrorHandler extends ErrorHandler
             $response = $response->withHeader('Allow', implode(', ', $exception->getAllowedMethods()));
         }
 
+        // HTTP requires a 401 response to say how to authenticate.
+        if ($this->statusCode === 401) {
+            $response = $response->withHeader('WWW-Authenticate', 'Bearer');
+        }
+
         $response->getBody()->write(
             json_encode($problem, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE),
         );
@@ -110,6 +116,7 @@ final class HttpErrorHandler extends ErrorHandler
     {
         return $exception instanceof HttpException
             || $exception instanceof ValidationException
+            || $exception instanceof AuthenticationException
             || $exception instanceof NotFoundException
             || $exception instanceof ConflictException;
     }

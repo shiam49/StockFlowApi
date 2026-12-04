@@ -53,6 +53,12 @@ return [
         'database' => (int) $env('REDIS_DATABASE'),
         'prefix' => $env('REDIS_PREFIX'),
     ],
+    'jwt' => [
+        // Signs and verifies access tokens (HS256).
+        'secret' => $env('JWT_SECRET'),
+        // How long an access token is valid.
+        'ttl_seconds' => (int) $env('JWT_TTL_SECONDS'),
+    ],
     'logger' => [
         'name' => 'stockflow',
         'stream' => $env('LOG_STREAM'),

@@ -6,6 +6,7 @@ namespace Makamay\StockFlow\Tests\Unit\Http;
 
 use Makamay\StockFlow\Application\Category\CategoryNameAlreadyExistsException;
 use Makamay\StockFlow\Application\Category\CategoryNotFoundException;
+use Makamay\StockFlow\Application\User\InvalidCredentialsException;
 use Makamay\StockFlow\Domain\Category\CategoryId;
 use Makamay\StockFlow\Http\Api\Error\FieldConflictException;
 use Makamay\StockFlow\Http\Api\Error\HttpErrorHandler;
@@ -14,6 +15,7 @@ use Monolog\Handler\TestHandler;
 use Monolog\Logger;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
 use Slim\CallableResolver;
 use Slim\Exception\HttpNotFoundException;
@@ -123,11 +125,35 @@ final class HttpErrorHandlerTest extends TestCase
         );
     }
 
+    #[Test]
+    public function authentication_exception_returns_401_with_a_bearer_challenge_and_is_not_logged(): void
+    {
+        $logs = new TestHandler();
+
+        $response = $this->response(InvalidCredentialsException::create(), displayErrorDetails: false, logs: $logs);
+
+        self::assertSame(401, $response->getStatusCode());
+        self::assertSame('Bearer', $response->getHeaderLine('WWW-Authenticate'));
+        self::assertSame(
+            '{"type":"about:blank","title":"Unauthorized","status":401,"detail":"The email or password is wrong."}',
+            (string) $response->getBody(),
+        );
+        self::assertSame([], $logs->getRecords());
+    }
+
+    /**
+     * The response body; see response().
+     */
+    private function handle(Throwable $exception, bool $displayErrorDetails, ?TestHandler $logs = null): string
+    {
+        return (string) $this->response($exception, $displayErrorDetails, $logs)->getBody();
+    }
+
     /**
      * Calls the handler like Slim's error middleware does. Logging is on
      * only when a TestHandler is given to collect the log records.
      */
-    private function handle(Throwable $exception, bool $displayErrorDetails, ?TestHandler $logs = null): string
+    private function response(Throwable $exception, bool $displayErrorDetails, ?TestHandler $logs = null): ResponseInterface
     {
         $logger = $logs === null ? null : new Logger('test', [$logs]);
         $handler = new HttpErrorHandler(new CallableResolver(), new ResponseFactory(), $logger);
@@ -137,6 +163,6 @@ final class HttpErrorHandlerTest extends TestCase
 
         self::assertSame('application/problem+json', $response->getHeaderLine('Content-Type'));
 
-        return (string) $response->getBody();
+        return $response;
     }
 }

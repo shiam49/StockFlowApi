@@ -20,6 +20,11 @@ final readonly class UserRepository implements UserRepositoryInterface
         $this->entityManager->persist($user);
     }
 
+    public function findByEmail(Email $email): ?User
+    {
+        return $this->entityManager->getRepository(User::class)->findOneBy(['email' => $email->value]);
+    }
+
     public function existsWithEmail(Email $email): bool
     {
         // Email values are always lowercase, so a plain comparison is enough.

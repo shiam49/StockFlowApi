@@ -12,6 +12,9 @@ use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Events;
 use Doctrine\ORM\ORMSetup;
+use Lcobucci\JWT\Configuration;
+use Lcobucci\JWT\Signer\Hmac\Sha256;
+use Lcobucci\JWT\Signer\Key\InMemory;
 use Makamay\StockFlow\Application\Cache\CacheInterface;
 use Makamay\StockFlow\Application\Category\CategoryRepositoryInterface;
 use Makamay\StockFlow\Application\Customer\CustomerRepositoryInterface;
@@ -24,6 +27,7 @@ use Makamay\StockFlow\Application\Product\ProductReader;
 use Makamay\StockFlow\Application\Product\ProductReaderInterface;
 use Makamay\StockFlow\Application\Product\ProductRepositoryInterface;
 use Makamay\StockFlow\Application\Transaction\TransactionManager;
+use Makamay\StockFlow\Application\User\AccessTokenIssuerInterface;
 use Makamay\StockFlow\Application\User\PasswordHasherInterface;
 use Makamay\StockFlow\Application\User\UserRepositoryInterface;
 use Makamay\StockFlow\Http\Api\Action\HealthAction;
@@ -42,6 +46,7 @@ use Makamay\StockFlow\Infrastructure\Doctrine\UserRepository;
 use Makamay\StockFlow\Infrastructure\Redis\RedisCache;
 use Makamay\StockFlow\Infrastructure\Redis\RedisHealthCheck;
 use Makamay\StockFlow\Infrastructure\Security\Argon2idPasswordHasher;
+use Makamay\StockFlow\Infrastructure\Security\JwtAccessTokenIssuer;
 use Monolog\Formatter\LineFormatter;
 use Monolog\Handler\StreamHandler;
 use Monolog\Level;
@@ -170,6 +175,22 @@ return [
 
     // Passwords are hashed with Argon2id.
     PasswordHasherInterface::class => get(Argon2idPasswordHasher::class),
+
+    // lcobucci/jwt setup: HS256 with JWT_SECRET, which both signs and verifies tokens.
+    Configuration::class => static function (ContainerInterface $container): Configuration {
+        /** @var array{jwt: array{secret: non-empty-string}} $settings */
+        $settings = $container->get('settings');
+
+        return Configuration::forSymmetricSigner(new Sha256(), InMemory::plainText($settings['jwt']['secret']));
+    },
+
+    // Access tokens are JWTs, valid for JWT_TTL_SECONDS.
+    AccessTokenIssuerInterface::class => static function (ContainerInterface $container, Configuration $jwt): AccessTokenIssuerInterface {
+        /** @var array{jwt: array{ttl_seconds: positive-int}} $settings */
+        $settings = $container->get('settings');
+
+        return new JwtAccessTokenIssuer($jwt, $settings['jwt']['ttl_seconds']);
+    },
 
 
     // The cache is stored in Redis.

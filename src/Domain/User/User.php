@@ -27,7 +27,7 @@ final class User
 
     private readonly string $email;
 
-    private readonly string $passwordHash;
+    private string $passwordHash;
 
     private readonly Role $role;
 
@@ -75,6 +75,20 @@ final class User
     public function passwordHash(): string
     {
         return $this->passwordHash;
+    }
+
+    /**
+     * Updates the password hash using the current security settings.
+     *
+     * @throws InvalidArgumentException if the hash is empty
+     */
+    public function changePasswordHash(string $passwordHash): void
+    {
+        if ($passwordHash === '') {
+            throw new InvalidArgumentException('The password hash must not be empty.');
+        }
+
+        $this->passwordHash = $passwordHash;
     }
 
     public function role(): Role

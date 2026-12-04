@@ -6,6 +6,7 @@ namespace Makamay\StockFlow\Tests\Integration\Http;
 
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
+use Faker\Factory;
 use Makamay\StockFlow\Tests\Integration\Database\TestDatabase;
 use Psr\Container\ContainerInterface;
 use Slim\App;
@@ -24,6 +25,9 @@ use Slim\App;
  */
 abstract class DatabaseHttpTestCase extends HttpTestCase
 {
+    // The password of users made by registerBody(); it follows the password rules.
+    protected const string PASSWORD = 'Secret123';
+
     /** @var App<ContainerInterface> */
     protected App $app;
 
@@ -76,6 +80,38 @@ abstract class DatabaseHttpTestCase extends HttpTestCase
     protected function createCustomer(string $email = 'ada@example.com'): string
     {
         return self::idOf($this->postCreated('/v1/customers', ['name' => 'Ada Lovelace', 'email' => $email]));
+    }
+
+    /**
+     * A valid POST /v1/register body with a random name and email.
+     *
+     * @param array<string, string> $changes fields that replace the generated ones
+     *
+     * @return array<string, string>
+     */
+    protected static function registerBody(array $changes = []): array
+    {
+        $faker = Factory::create();
+
+        return array_merge([
+            'name' => $faker->name(),
+            'email' => $faker->safeEmail(),
+            'password' => self::PASSWORD,
+        ], $changes);
+    }
+
+    /**
+     * Registers a user (with a customer) through the API and returns the
+     * body it was registered with, e.g. to log in with its email and password.
+     *
+     * @return array<string, string>
+     */
+    protected function registerUser(): array
+    {
+        $body = self::registerBody();
+        $this->postCreated('/v1/register', $body);
+
+        return $body;
     }
 
     /**

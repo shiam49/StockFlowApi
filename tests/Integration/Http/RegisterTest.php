@@ -4,18 +4,14 @@ declare(strict_types=1);
 
 namespace Makamay\StockFlow\Tests\Integration\Http;
 
-use Faker\Factory;
 use PHPUnit\Framework\Attributes\Test;
 use Psr\Http\Message\ResponseInterface;
 
 /**
- * Test POST /v1/register through the full app and test database.
+ * Test POST /v1/register through the full app and the test database.
  */
 final class RegisterTest extends DatabaseHttpTestCase
 {
-    // Follows the password rules; the tests only need a valid one.
-    private const string PASSWORD = 'Secret123';
-
     #[Test]
     public function it_registers_a_customer_with_a_hashed_password(): void
     {
@@ -85,24 +81,6 @@ final class RegisterTest extends DatabaseHttpTestCase
 
         self::assertSame(409, $response->getStatusCode());
         self::assertSame(0, $this->connection->fetchOne('SELECT COUNT(*) FROM users'));
-    }
-
-    /**
-     * A valid POST /v1/register body with a random name and email.
-     *
-     * @param array<string, string> $changes fields that replace the generated ones
-     *
-     * @return array<string, string>
-     */
-    private static function registerBody(array $changes = []): array
-    {
-        $faker = Factory::create();
-
-        return array_merge([
-            'name' => $faker->name(),
-            'email' => $faker->safeEmail(),
-            'password' => self::PASSWORD,
-        ], $changes);
     }
 
     /**

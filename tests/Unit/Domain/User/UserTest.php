@@ -47,4 +47,19 @@ final class UserTest extends TestCase
 
         User::forCustomer(UserId::generate(), $customer, '');
     }
+
+    #[Test]
+    public function the_password_hash_can_be_replaced_but_not_by_an_empty_one(): void
+    {
+        $customer = new Customer(CustomerId::generate(), 'Max Mustermann', Email::fromString('max@example.com'));
+        $user = User::forCustomer(UserId::generate(), $customer, 'old-hash');
+
+        $user->changePasswordHash('new-hash');
+        self::assertSame('new-hash', $user->passwordHash());
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('The password hash must not be empty.');
+
+        $user->changePasswordHash('');
+    }
 }

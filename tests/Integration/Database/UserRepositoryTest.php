@@ -28,7 +28,7 @@ final class UserRepositoryTest extends DatabaseTestCase
     #[Test]
     public function a_saved_user_is_stored_with_its_customer_and_role(): void
     {
-        $customer = $this->saveCustomer('ada@example.com');
+        $customer = $this->saveCustomer('max@example.com');
         $user = User::forCustomer(UserId::generate(), $customer, '$argon2id$some-hash');
 
         $this->repository->save($user);
@@ -38,7 +38,7 @@ final class UserRepositoryTest extends DatabaseTestCase
         $loaded = $this->entityManager->find(User::class, $user->id()->value);
         self::assertInstanceOf(User::class, $loaded);
         self::assertNotSame($user, $loaded);
-        self::assertSame('ada@example.com', $loaded->email()->value);
+        self::assertSame('max@example.com', $loaded->email()->value);
         self::assertSame('$argon2id$some-hash', $loaded->passwordHash());
         self::assertSame(Role::Customer, $loaded->role());
         self::assertSame($customer->id()->value, $loaded->customer()?->id()->value);
@@ -51,19 +51,47 @@ final class UserRepositoryTest extends DatabaseTestCase
     }
 
     #[Test]
-    public function exists_with_email_finds_only_saved_addresses(): void
+    public function find_by_email_returns_the_user_or_null(): void
     {
-        $this->repository->save(User::forCustomer(UserId::generate(), $this->saveCustomer('ada@example.com'), 'hash'));
+        $user = User::forCustomer(UserId::generate(), $this->saveCustomer('max@example.com'), 'hash');
+        $this->repository->save($user);
+        $this->entityManager->flush();
+        $this->entityManager->clear();
+
+        self::assertSame($user->id()->value, $this->repository->findByEmail(Email::fromString('MAX@example.com'))?->id()->value);
+        self::assertNull($this->repository->findByEmail(Email::fromString('grace@example.com')));
+    }
+
+    #[Test]
+    public function a_changed_password_hash_is_saved(): void
+    {
+        $user = User::forCustomer(UserId::generate(), $this->saveCustomer('max@example.com'), 'old-hash');
+        $this->repository->save($user);
         $this->entityManager->flush();
 
-        self::assertTrue($this->repository->existsWithEmail(Email::fromString('ADA@example.com')));
+        $user->changePasswordHash('new-hash');
+        $this->entityManager->flush();
+
+        self::assertSame(
+            'new-hash',
+            $this->entityManager->getConnection()->fetchOne('SELECT password_hash FROM users WHERE id = ?', [$user->id()->value]),
+        );
+    }
+
+    #[Test]
+    public function exists_with_email_finds_only_saved_addresses(): void
+    {
+        $this->repository->save(User::forCustomer(UserId::generate(), $this->saveCustomer('max@example.com'), 'hash'));
+        $this->entityManager->flush();
+
+        self::assertTrue($this->repository->existsWithEmail(Email::fromString('MAX@example.com')));
         self::assertFalse($this->repository->existsWithEmail(Email::fromString('grace@example.com')));
     }
 
     #[Test]
     public function the_database_rejects_a_second_user_for_the_same_customer(): void
     {
-        $customer = $this->saveCustomer('ada@example.com');
+        $customer = $this->saveCustomer('max@example.com');
         $this->repository->save(User::forCustomer(UserId::generate(), $customer, 'hash'));
         $this->repository->save(User::forCustomer(UserId::generate(), $customer, 'hash'));
 

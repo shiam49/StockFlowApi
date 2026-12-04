@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Makamay\StockFlow\Infrastructure\Security;
 
 use Makamay\StockFlow\Application\User\PasswordHasherInterface;
-use Makamay\StockFlow\Domain\User\Password;
 use SensitiveParameter;
 
 /**
@@ -15,9 +14,11 @@ use SensitiveParameter;
  */
 final readonly class Argon2idPasswordHasher implements PasswordHasherInterface
 {
-    public function hash(Password $password): string
+    private const string DUMMY_HASH = '$argon2id$v=19$m=65536,t=4,p=1$RTc1OFMuSFlkbjRQeWVhSA$gHY8QzF1E/2ttumqe1IBqm7J4DG7r3eqSut1QPFZkQM';
+
+    public function hash(#[SensitiveParameter] string $password): string
     {
-        return password_hash($password->value, PASSWORD_ARGON2ID);
+        return password_hash($password, PASSWORD_ARGON2ID);
     }
 
     public function verify(#[SensitiveParameter] string $password, string $hash): bool
@@ -28,5 +29,10 @@ final readonly class Argon2idPasswordHasher implements PasswordHasherInterface
     public function needsRehash(string $hash): bool
     {
         return password_needs_rehash($hash, PASSWORD_ARGON2ID);
+    }
+
+    public function dummyHash(): string
+    {
+        return self::DUMMY_HASH;
     }
 }

@@ -31,10 +31,10 @@ final readonly class RegisterUser
      */
     public function handle(string $name, Email $email, Password $password): User
     {
-        $passwordHash = $this->passwordHasher->hash($password);
+        $passwordHash = $this->passwordHasher->hash($password->value);
 
         return $this->transactions->transactional(function () use ($name, $email, $passwordHash): User {
-            
+
             if ($this->users->existsWithEmail($email) || $this->customers->existsWithEmail($email)) {
                 throw EmailAlreadyRegisteredException::withEmail($email);
             }

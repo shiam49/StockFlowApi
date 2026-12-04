@@ -44,6 +44,11 @@
              development cache in database 0. -->
         <env name="REDIS_DATABASE" value="1" force="true"/>
 
+         <!-- Forced: a test-only signing key, so tests don't depend on the
+             JWT_SECRET in .env -->
+        <env name="JWT_SECRET" value="test-only-secret-at-least-32-bytes-long" force="true"/>
+        <env name="JWT_TTL_SECONDS" value="900"/>
+
         <!-- Forced: tests never write logs to the console, even when
              LOG_STREAM is set on the machine running them. -->
         <env name="LOG_STREAM" value="php://memory" force="true"/>

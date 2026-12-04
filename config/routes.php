@@ -16,6 +16,7 @@ use Makamay\StockFlow\Http\Api\Action\GetStockAction;
 use Makamay\StockFlow\Http\Api\Action\HealthAction;
 use Makamay\StockFlow\Http\Api\Action\ListOrdersAction;
 use Makamay\StockFlow\Http\Api\Action\ListProductsAction;
+use Makamay\StockFlow\Http\Api\Action\LoginAction;
 use Makamay\StockFlow\Http\Api\Action\PayOrderAction;
 use Makamay\StockFlow\Http\Api\Action\PlaceOrderAction;
 use Makamay\StockFlow\Http\Api\Action\RegisterAction;
@@ -33,6 +34,7 @@ return function (App $app): void {
     $app->group('/v1', function (RouteCollectorProxy $group): void {
         $group->get('/health', HealthAction::class);
         $group->post('/register', RegisterAction::class);
+        $group->post('/login', LoginAction::class);
         $group->post('/categories', CreateCategoryAction::class);
         $group->post('/customers', CreateCustomerAction::class);
         $group->get('/orders', ListOrdersAction::class);
