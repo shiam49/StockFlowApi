@@ -9,7 +9,8 @@ use Makamay\StockFlow\Domain\Customer\Email;
 use SensitiveParameter;
 
 /**
- * Log in with email and password and get an access token.
+ * Use case: log in with email and password and get an access token and a
+ * refresh token (the first of a new family, see RefreshToken).
  */
 final readonly class LogInUser
 {
@@ -17,13 +18,14 @@ final readonly class LogInUser
         private UserRepositoryInterface $users,
         private PasswordHasherInterface $passwordHasher,
         private AccessTokenIssuerInterface $accessTokens,
+        private RefreshTokenIssuer $refreshTokenIssuer,
         private TransactionManager $transactions,
     ) {}
 
     /**
      * @throws InvalidCredentialsException for an unknown email or a wrong password
      */
-    public function handle(Email $email, #[SensitiveParameter] string $password): AccessToken
+    public function handle(Email $email, #[SensitiveParameter] string $password): AuthTokensDto
     {
         $user = $this->users->findByEmail($email);
 
@@ -39,14 +41,20 @@ final readonly class LogInUser
         }
 
         // Hashes made with older settings are upgraded now, the only time
-        // the plain password is available.
-        if ($this->passwordHasher->needsRehash($user->passwordHash())) {
-            $newHash = $this->passwordHasher->hash($password);
-            $this->transactions->transactional(static function () use ($user, $newHash): void {
-                $user->changePasswordHash($newHash);
-            });
-        }
+        // the plain password is available. Hashing is slow, so it runs
+        // before the transaction.
+        $newHash = $this->passwordHasher->needsRehash($user->passwordHash())
+            ? $this->passwordHasher->hash($password)
+            : null;
 
-        return $this->accessTokens->issue($user);
+        $refreshToken = $this->transactions->transactional(function () use ($user, $newHash): string {
+            if ($newHash !== null) {
+                $user->changePasswordHash($newHash);
+            }
+
+            return $this->refreshTokenIssuer->issue($user);
+        });
+
+        return new AuthTokensDto($this->accessTokens->issue($user), $refreshToken);
     }
 }

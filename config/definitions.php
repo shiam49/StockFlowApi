@@ -29,6 +29,8 @@ use Makamay\StockFlow\Application\Product\ProductRepositoryInterface;
 use Makamay\StockFlow\Application\Transaction\TransactionManager;
 use Makamay\StockFlow\Application\User\AccessTokenIssuerInterface;
 use Makamay\StockFlow\Application\User\PasswordHasherInterface;
+use Makamay\StockFlow\Application\User\RefreshTokenIssuer;
+use Makamay\StockFlow\Application\User\RefreshTokenRepositoryInterface;
 use Makamay\StockFlow\Application\User\UserRepositoryInterface;
 use Makamay\StockFlow\Http\Api\Action\HealthAction;
 use Makamay\StockFlow\Http\Api\Response\JsonResponseWriter;
@@ -40,6 +42,7 @@ use Makamay\StockFlow\Infrastructure\Doctrine\IdempotencyKeyRepository;
 use Makamay\StockFlow\Infrastructure\Doctrine\OrderRepository;
 use Makamay\StockFlow\Infrastructure\Doctrine\ProductCacheInvalidator;
 use Makamay\StockFlow\Infrastructure\Doctrine\ProductRepository;
+use Makamay\StockFlow\Infrastructure\Doctrine\RefreshTokenRepository;
 use Makamay\StockFlow\Infrastructure\Doctrine\StockItemRepository;
 use Makamay\StockFlow\Infrastructure\Doctrine\StockMovementRepository;
 use Makamay\StockFlow\Infrastructure\Doctrine\UserRepository;
@@ -172,6 +175,7 @@ return [
     OrderRepositoryInterface::class => get(OrderRepository::class),
     IdempotencyKeyRepositoryInterface::class => get(IdempotencyKeyRepository::class),
     UserRepositoryInterface::class => get(UserRepository::class),
+    RefreshTokenRepositoryInterface::class => get(RefreshTokenRepository::class),
 
     // Passwords are hashed with Argon2id.
     PasswordHasherInterface::class => get(Argon2idPasswordHasher::class),
@@ -192,6 +196,13 @@ return [
         return new JwtAccessTokenIssuer($jwt, $settings['jwt']['ttl_seconds']);
     },
 
+    // New refresh tokens are valid for REFRESH_TOKEN_TTL_SECONDS.
+    RefreshTokenIssuer::class => static function (ContainerInterface $container, RefreshTokenRepositoryInterface $refreshTokens): RefreshTokenIssuer {
+        /** @var array{refresh_tokens: array{ttl_seconds: positive-int}} $settings */
+        $settings = $container->get('settings');
+
+        return new RefreshTokenIssuer($refreshTokens, $settings['refresh_tokens']['ttl_seconds']);
+    },
 
     // The cache is stored in Redis.
     CacheInterface::class => get(RedisCache::class),

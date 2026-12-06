@@ -10,12 +10,12 @@ use PHPUnit\Framework\Attributes\Test;
 use Psr\Http\Message\ResponseInterface;
 
 /**
- * Test POST /v1/login through the full app and the test database.
+ * POST /v1/login through the full app and the test database.
  */
 final class LoginTest extends DatabaseHttpTestCase
 {
     #[Test]
-    public function it_returns_an_access_token_for_the_registered_user(): void
+    public function it_returns_an_access_token_and_a_refresh_token_for_the_registered_user(): void
     {
         $body = self::registerBody();
         $userId = self::idOf($this->postCreated('/v1/register', $body));
@@ -38,6 +38,15 @@ final class LoginTest extends DatabaseHttpTestCase
         self::assertInstanceOf(UnencryptedToken::class, $token);
         self::assertSame($userId, $token->claims()->get('sub'));
         self::assertSame('customer', $token->claims()->get('role'));
+
+        // The refresh token is random; only its SHA-256 hash is stored.
+        $refreshToken = $data['refreshToken'] ?? null;
+        self::assertIsString($refreshToken);
+        self::assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $refreshToken);
+        self::assertSame(
+            [['user_id' => $userId, 'token_hash' => hash('sha256', $refreshToken), 'revoked_at' => null]],
+            $this->connection->fetchAllAssociative('SELECT user_id, token_hash, revoked_at FROM refresh_tokens'),
+        );
     }
 
     #[Test]

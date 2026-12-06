@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Makamay\StockFlow\Application\User;
 
 /**
- * A token used to authenticate users.
- * Sent as "Authorization: Bearer <value>".
+ * A signed token that proves who the user is, sent with later requests
+ * as "Authorization: Bearer <value>".
  */
-final readonly class AccessToken
+final readonly class AccessTokenDto
 {
     /**
      * @param non-empty-string $value

@@ -4,24 +4,27 @@ declare(strict_types=1);
 
 namespace Makamay\StockFlow\Http\Api\Response;
 
-use Makamay\StockFlow\Application\User\AccessToken;
+use Makamay\StockFlow\Application\User\AuthTokensDto;
 
 /**
- * The JSON shape of a login result, as in OAuth 2.0 (RFC 6749):
+ * The JSON shape of a login or refresh result, as in OAuth 2.0 (RFC 6749):
  *
- *     {"accessToken": "eyJ...", "tokenType": "Bearer", "expiresIn": 900}
+ *     {"accessToken": "eyJ...", "tokenType": "Bearer", "expiresIn": 900, "refreshToken": "9f2c..."}
+ *
+ * expiresIn is the access token's lifetime in seconds.
  */
 final class AccessTokenResponse
 {
     /**
-     * @return array{accessToken: string, tokenType: string, expiresIn: int}
+     * @return array{accessToken: string, tokenType: string, expiresIn: int, refreshToken: string}
      */
-    public static function fromAccessToken(AccessToken $token): array
+    public static function fromAuthTokens(AuthTokensDto $tokens): array
     {
         return [
-            'accessToken' => $token->value,
+            'accessToken' => $tokens->accessToken->value,
             'tokenType' => 'Bearer',
-            'expiresIn' => $token->expiresInSeconds,
+            'expiresIn' => $tokens->accessToken->expiresInSeconds,
+            'refreshToken' => $tokens->refreshToken,
         ];
     }
 }

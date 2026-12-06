@@ -13,6 +13,7 @@ use Makamay\StockFlow\Domain\Order\OrderId;
 use Makamay\StockFlow\Domain\Order\OrderLineId;
 use Makamay\StockFlow\Domain\Product\ProductId;
 use Makamay\StockFlow\Domain\Shared\EntityId;
+use Makamay\StockFlow\Domain\User\RefreshTokenId;
 use Makamay\StockFlow\Domain\User\UserId;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -108,6 +109,7 @@ final class EntityIdTest extends TestCase
         yield 'order' => [OrderId::class, 'order'];
         yield 'order line' => [OrderLineId::class, 'order line'];
         yield 'user' => [UserId::class, 'user'];
+        yield 'refresh token' => [RefreshTokenId::class, 'refresh token'];
     }
 
     /**

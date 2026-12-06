@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Makamay\StockFlow\Tests\Unit\Application\User;
 
-use Makamay\StockFlow\Application\User\AccessToken;
+use Makamay\StockFlow\Application\User\AccessTokenDto;
 use Makamay\StockFlow\Application\User\AccessTokenIssuerInterface;
 use Makamay\StockFlow\Domain\User\User;
 
@@ -16,8 +16,8 @@ final readonly class FakeAccessTokenIssuer implements AccessTokenIssuerInterface
 {
     public const int TTL_SECONDS = 900;
 
-    public function issue(User $user): AccessToken
+    public function issue(User $user): AccessTokenDto
     {
-        return new AccessToken('token-for-' . $user->id()->value, self::TTL_SECONDS);
+        return new AccessTokenDto('token-for-' . $user->id()->value, self::TTL_SECONDS);
     }
 }

@@ -48,6 +48,7 @@
              JWT_SECRET in .env -->
         <env name="JWT_SECRET" value="test-only-secret-at-least-32-bytes-long" force="true"/>
         <env name="JWT_TTL_SECONDS" value="900"/>
+        <env name="REFRESH_TOKEN_TTL_SECONDS" value="2592000"/>
 
         <!-- Forced: tests never write logs to the console, even when
              LOG_STREAM is set on the machine running them. -->

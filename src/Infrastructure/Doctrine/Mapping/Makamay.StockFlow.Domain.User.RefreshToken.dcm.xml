@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="Makamay\StockFlow\Domain\User\RefreshToken" table="refresh_tokens">
+        <indexes>
+            <!-- Revoking a family looks up its tokens. -->
+            <index name="idx_refresh_tokens_family_id" columns="family_id"/>
+        </indexes>
+
+        <unique-constraints>
+            <!-- A refresh request finds its token by the hash. -->
+            <unique-constraint name="uniq_refresh_tokens_token_hash" columns="token_hash"/>
+        </unique-constraints>
+
+        <!-- No generator: the application assigns the UUID (RefreshTokenId::generate()). -->
+        <id name="id" type="guid"/>
+
+        <field name="familyId" column="family_id" type="guid"/>
+
+        <field name="tokenHash" column="token_hash" type="string" length="64">
+            <options>
+                <option name="fixed">true</option>
+            </options>
+        </field>
+
+        <field name="expiresAt" column="expires_at" type="datetime_immutable"/>
+
+        <field name="createdAt" column="created_at" type="datetime_immutable"/>
+
+        <field name="revokedAt" column="revoked_at" type="datetime_immutable" nullable="true"/>
+
+        <many-to-one field="user" target-entity="Makamay\StockFlow\Domain\User\User">
+            <join-column name="user_id" referenced-column-name="id" nullable="false"/>
+        </many-to-one>
+    </entity>
+</doctrine-mapping>

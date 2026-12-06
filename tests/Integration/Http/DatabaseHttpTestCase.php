@@ -115,6 +115,25 @@ abstract class DatabaseHttpTestCase extends HttpTestCase
     }
 
     /**
+     * Logs in through the API with a body from registerUser(), checks it
+     * answered 200 and returns the response body (accessToken, refreshToken, ...).
+     *
+     * @param array<string, string> $registered
+     *
+     * @return array<mixed>
+     */
+    protected function logInAs(array $registered): array
+    {
+        $response = $this->app->handle($this->createRequest('POST', '/v1/login', [
+            'email' => $registered['email'],
+            'password' => $registered['password'],
+        ]));
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+
+        return $this->decodeJsonResponse($response);
+    }
+
+    /**
      * Creates a product through the API and returns the response body.
      * Without a category ID, a new "Clothing" category is created for it,
      * so in a test that needs several products, create the category once

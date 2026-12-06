@@ -12,5 +12,5 @@ use Makamay\StockFlow\Domain\User\User;
  */
 interface AccessTokenIssuerInterface
 {
-    public function issue(User $user): AccessToken;
+    public function issue(User $user): AccessTokenDto;
 }

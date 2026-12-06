@@ -28,7 +28,7 @@ $dotenv->required('JWT_SECRET')->notEmpty()->assert(
     static fn(?string $secret): bool => strlen((string) $secret) >= 32,
     'must be at least 32 bytes long (generate one with: openssl rand -base64 32)',
 );
-$dotenv->required('JWT_TTL_SECONDS')->isInteger()->assert(
+$dotenv->required(['JWT_TTL_SECONDS', 'REFRESH_TOKEN_TTL_SECONDS'])->isInteger()->assert(
     static fn(?string $seconds): bool => (int) $seconds > 0,
     'must be greater than 0',
 );

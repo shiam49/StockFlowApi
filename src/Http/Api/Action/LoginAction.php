@@ -14,7 +14,7 @@ use Psr\Http\Message\ServerRequestInterface;
 /**
  * POST /v1/login. Body: see LoginRequest.
  *
- * Success: 200 with an access token (see AccessTokenResponse).
+ * Success: 200 with an access token and a refresh token (see AccessTokenResponse).
  * Errors: 422 for an invalid body, 401 for a wrong email or password.
  */
 final readonly class LoginAction
@@ -28,11 +28,11 @@ final readonly class LoginAction
     {
         $input = LoginRequest::fromParsedBody($request->getParsedBody());
 
-        $token = $this->logInUser->handle($input->email, $input->password);
+        $tokens = $this->logInUser->handle($input->email, $input->password);
 
         // Tokens must not be stored by browsers or proxies (RFC 6749, 5.1).
         return $this->json
-            ->write($response, AccessTokenResponse::fromAccessToken($token))
+            ->write($response, AccessTokenResponse::fromAuthTokens($tokens))
             ->withHeader('Cache-Control', 'no-store');
     }
 }

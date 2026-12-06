@@ -59,6 +59,10 @@ return [
         // How long an access token is valid.
         'ttl_seconds' => (int) $env('JWT_TTL_SECONDS'),
     ],
+    'refresh_tokens' => [
+        // How long a refresh token is valid; each refresh gives a new one.
+        'ttl_seconds' => (int) $env('REFRESH_TOKEN_TTL_SECONDS'),
+    ],
     'logger' => [
         'name' => 'stockflow',
         'stream' => $env('LOG_STREAM'),

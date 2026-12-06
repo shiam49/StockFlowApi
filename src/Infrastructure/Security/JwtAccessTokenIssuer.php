@@ -6,14 +6,16 @@ namespace Makamay\StockFlow\Infrastructure\Security;
 
 use DateTimeImmutable;
 use Lcobucci\JWT\Configuration;
-use Makamay\StockFlow\Application\User\AccessToken;
+use Makamay\StockFlow\Application\User\AccessTokenDto;
 use Makamay\StockFlow\Application\User\AccessTokenIssuerInterface;
 use Makamay\StockFlow\Domain\User\User;
 
 /**
- * Creates JWT access tokens signed with HS256 using JWT_SECRET.
- * Includes user ID, role, issuer, and issue/expiry times.
- * Tokens cannot be revoked, so they have a short lifetime.
+ * Issues access tokens as JWTs (lcobucci/jwt), signed with HS256 and the
+ * JWT_SECRET (see the Configuration entry in config/definitions.php).
+ *
+ * Claims: iss "stockflow", sub = user ID, iat, exp, role. A JWT can't be
+ * revoked before it expires, so it is short-lived (JWT_TTL_SECONDS).
  */
 final readonly class JwtAccessTokenIssuer implements AccessTokenIssuerInterface
 {
@@ -27,7 +29,7 @@ final readonly class JwtAccessTokenIssuer implements AccessTokenIssuerInterface
         private int $ttlSeconds,
     ) {}
 
-    public function issue(User $user): AccessToken
+    public function issue(User $user): AccessTokenDto
     {
         // Whole seconds: with microseconds the library writes iat and exp as decimals.
         $issuedAt = time();
@@ -43,6 +45,6 @@ final readonly class JwtAccessTokenIssuer implements AccessTokenIssuerInterface
             ->withClaim('role', $user->role()->value)
             ->getToken($this->jwt->signer(), $this->jwt->signingKey());
 
-        return new AccessToken($token->toString(), $this->ttlSeconds);
+        return new AccessTokenDto($token->toString(), $this->ttlSeconds);
     }
 }
