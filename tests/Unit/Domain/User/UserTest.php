@@ -62,4 +62,17 @@ final class UserTest extends TestCase
 
         $user->changePasswordHash('');
     }
+
+    #[Test]
+    public function an_admin_has_the_admin_role_and_no_customer(): void
+    {
+        $id = UserId::generate();
+
+        $admin = User::admin($id, Email::fromString('admin@example.com'), 'hash');
+
+        self::assertSame($id->value, $admin->id()->value);
+        self::assertSame('admin@example.com', $admin->email()->value);
+        self::assertSame(Role::Admin, $admin->role());
+        self::assertNull($admin->customer());
+    }
 }

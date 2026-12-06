@@ -11,5 +11,6 @@ enum Role: string
 {
     case Customer = 'customer';
 
+    // Staff. Created with: php bin/console users:create-admin <email>
     case Admin = 'admin';
 }

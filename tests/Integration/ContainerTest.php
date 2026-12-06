@@ -11,10 +11,14 @@ use Makamay\StockFlow\Application\Cache\CacheInterface;
 use Makamay\StockFlow\Application\Product\CachedProductReader;
 use Makamay\StockFlow\Application\Product\ProductReaderInterface;
 use Makamay\StockFlow\Application\Transaction\TransactionManager;
+use Makamay\StockFlow\Application\User\AccessTokenIssuerInterface;
+use Makamay\StockFlow\Application\User\AccessTokenVerifierInterface;
 use Makamay\StockFlow\Application\User\PasswordHasherInterface;
 use Makamay\StockFlow\Infrastructure\Doctrine\DoctrineTransactionManager;
 use Makamay\StockFlow\Infrastructure\Redis\RedisCache;
 use Makamay\StockFlow\Infrastructure\Security\Argon2idPasswordHasher;
+use Makamay\StockFlow\Infrastructure\Security\JwtAccessTokenIssuer;
+use Makamay\StockFlow\Infrastructure\Security\JwtAccessTokenVerifier;
 use Monolog\Level;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -131,6 +135,24 @@ final class ContainerTest extends TestCase
         self::assertInstanceOf(ContainerInterface::class, $container);
 
         self::assertInstanceOf(DoctrineTransactionManager::class, $container->get(TransactionManager::class));
+    }
+
+    #[Test]
+    public function container_provides_the_jwt_access_token_verifier(): void
+    {
+        $container = require dirname(__DIR__, 2) . '/config/bootstrap.php';
+        self::assertInstanceOf(ContainerInterface::class, $container);
+
+        self::assertInstanceOf(JwtAccessTokenVerifier::class, $container->get(AccessTokenVerifierInterface::class));
+    }
+
+    #[Test]
+    public function container_provides_the_jwt_access_token_issuer(): void
+    {
+        $container = require dirname(__DIR__, 2) . '/config/bootstrap.php';
+        self::assertInstanceOf(ContainerInterface::class, $container);
+
+        self::assertInstanceOf(JwtAccessTokenIssuer::class, $container->get(AccessTokenIssuerInterface::class));
     }
 
     #[Test]

@@ -7,21 +7,25 @@ namespace Makamay\StockFlow\Tests\Integration\Http;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Faker\Factory;
+use Makamay\StockFlow\Application\User\AccessTokenIssuerInterface;
+use Makamay\StockFlow\Domain\Customer\Email;
+use Makamay\StockFlow\Domain\User\User;
+use Makamay\StockFlow\Domain\User\UserId;
 use Makamay\StockFlow\Tests\Integration\Database\TestDatabase;
 use Psr\Container\ContainerInterface;
 use Slim\App;
 
 /**
- * Base class for HTTP tests of endpoints that read or write the database.
+ * Base class for HTTP tests that use the database.
  *
- * Before the first database test of a run, TestDatabase resets the schema
- * from the migrations. Each test gets one app, used for all its requests,
- * and runs inside a transaction on that app's database connection that is
- * rolled back afterwards. The use cases' own transactions become savepoints
- * inside it, so nothing is left behind for the next test.
+ * The database schema is reset from migrations before the first test.
+ * Each test uses one app and runs inside a transaction that is rolled
+ * back afterwards, keeping tests isolated.
  *
- * When a use case fails, Doctrine closes the EntityManager, so a failing
- * request should be the last request of a test.
+ * Use case transactions run as savepoints inside the test transaction.
+ *
+ * If a request fails, Doctrine closes the EntityManager, so it must
+ * be the last request in that test.
  */
 abstract class DatabaseHttpTestCase extends HttpTestCase
 {
@@ -35,9 +39,9 @@ abstract class DatabaseHttpTestCase extends HttpTestCase
     protected Connection $connection;
 
     /**
-     * The app's EntityManager. All requests of a test share it (in
-     * production each request has its own), so after changing rows with
-     * plain SQL, call clear() to make the next request read them again.
+     * The EntityManager shared by all requests in a test.
+     * After changing data with raw SQL, call clear() so the next request
+     * reloads the updated data from the database.
      */
     protected EntityManagerInterface $entityManager;
 
@@ -56,6 +60,9 @@ abstract class DatabaseHttpTestCase extends HttpTestCase
         $this->entityManager = $entityManager;
         $this->connection = $entityManager->getConnection();
         $this->connection->beginTransaction();
+
+        // Requests use an admin token by default.
+        $this->accessToken = $this->adminAccessToken();
     }
 
     protected function tearDown(): void
@@ -63,6 +70,31 @@ abstract class DatabaseHttpTestCase extends HttpTestCase
         if ($this->connection->isTransactionActive()) {
             $this->connection->rollBack();
         }
+    }
+
+    /**
+     * A valid access token for an admin. The admin is not saved: the API
+     * reads the role from the token alone.
+     */
+    protected function adminAccessToken(): string
+    {
+        $admin = User::admin(UserId::generate(), Email::fromString('admin@example.com'), 'not-a-real-hash');
+
+        /** @var AccessTokenIssuerInterface $accessTokens */
+        $accessTokens = $this->app->getContainer()->get(AccessTokenIssuerInterface::class);
+
+        return $accessTokens->issue($admin)->value;
+    }
+
+    /**
+     * A valid access token for a newly registered customer.
+     */
+    protected function customerAccessToken(): string
+    {
+        $accessToken = $this->logInAs($this->registerUser())['accessToken'] ?? null;
+        self::assertIsString($accessToken);
+
+        return $accessToken;
     }
 
     /**

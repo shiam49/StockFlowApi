@@ -62,6 +62,18 @@ final class User
         return new self($id, $customer->email(), $passwordHash, Role::Customer, $customer);
     }
 
+    /**
+     * A user with the admin role (staff), not linked to a customer.
+     *
+     * @param string $passwordHash from PasswordHasherInterface::hash()
+     *
+     * @throws InvalidArgumentException when the password hash is empty
+     */
+    public static function admin(UserId $id, Email $email, string $passwordHash): self
+    {
+        return new self($id, $email, $passwordHash, Role::Admin, null);
+    }
+
     public function id(): UserId
     {
         return UserId::fromString($this->id);

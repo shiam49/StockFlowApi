@@ -19,6 +19,9 @@ use Slim\Psr7\Factory\StreamFactory;
  */
 abstract class HttpTestCase extends TestCase
 {
+    // Sent as "Authorization: Bearer <token>" by createRequest() when set.
+    protected ?string $accessToken = null;
+
     /**
      * A fresh app per call, so tests do not share state.
      *
@@ -34,7 +37,8 @@ abstract class HttpTestCase extends TestCase
 
     /**
      * An array body is sent as JSON; a string body is sent as-is
-     * (useful for testing invalid JSON).
+     * (useful for testing invalid JSON). $accessToken, when set, is sent
+     * in the Authorization header.
      *
      * @param array<mixed>|string|null $body
      */
@@ -43,6 +47,10 @@ abstract class HttpTestCase extends TestCase
         $request = (new ServerRequestFactory())
             ->createServerRequest($method, $uri)
             ->withHeader('Accept', 'application/json');
+
+        if ($this->accessToken !== null) {
+            $request = $request->withHeader('Authorization', 'Bearer ' . $this->accessToken);
+        }
 
         if ($body === null) {
             return $request;

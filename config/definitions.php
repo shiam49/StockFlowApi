@@ -28,6 +28,7 @@ use Makamay\StockFlow\Application\Product\ProductReaderInterface;
 use Makamay\StockFlow\Application\Product\ProductRepositoryInterface;
 use Makamay\StockFlow\Application\Transaction\TransactionManager;
 use Makamay\StockFlow\Application\User\AccessTokenIssuerInterface;
+use Makamay\StockFlow\Application\User\AccessTokenVerifierInterface;
 use Makamay\StockFlow\Application\User\PasswordHasherInterface;
 use Makamay\StockFlow\Application\User\RefreshTokenIssuer;
 use Makamay\StockFlow\Application\User\RefreshTokenRepositoryInterface;
@@ -50,6 +51,7 @@ use Makamay\StockFlow\Infrastructure\Redis\RedisCache;
 use Makamay\StockFlow\Infrastructure\Redis\RedisHealthCheck;
 use Makamay\StockFlow\Infrastructure\Security\Argon2idPasswordHasher;
 use Makamay\StockFlow\Infrastructure\Security\JwtAccessTokenIssuer;
+use Makamay\StockFlow\Infrastructure\Security\JwtAccessTokenVerifier;
 use Monolog\Formatter\LineFormatter;
 use Monolog\Handler\StreamHandler;
 use Monolog\Level;
@@ -195,6 +197,7 @@ return [
 
         return new JwtAccessTokenIssuer($jwt, $settings['jwt']['ttl_seconds']);
     },
+    AccessTokenVerifierInterface::class => get(JwtAccessTokenVerifier::class),
 
     // New refresh tokens are valid for REFRESH_TOKEN_TTL_SECONDS.
     RefreshTokenIssuer::class => static function (ContainerInterface $container, RefreshTokenRepositoryInterface $refreshTokens): RefreshTokenIssuer {

@@ -6,6 +6,7 @@ namespace Makamay\StockFlow\Tests\Integration\Database;
 
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
+use Psr\Container\ContainerInterface;
 
 /**
  * Base class for tests that use the test database (DB_TEST_NAME).
@@ -18,6 +19,8 @@ use PHPUnit\Framework\TestCase;
  */
 abstract class DatabaseTestCase extends TestCase
 {
+    protected ContainerInterface $container;
+
     protected EntityManagerInterface $entityManager;
 
     public static function setUpBeforeClass(): void
@@ -27,8 +30,10 @@ abstract class DatabaseTestCase extends TestCase
 
     protected function setUp(): void
     {
+        $this->container = TestDatabase::createContainer();
+
         /** @var EntityManagerInterface $entityManager */
-        $entityManager = TestDatabase::createContainer()->get(EntityManagerInterface::class);
+        $entityManager = $this->container->get(EntityManagerInterface::class);
 
         $this->entityManager = $entityManager;
         $this->entityManager->getConnection()->beginTransaction();
