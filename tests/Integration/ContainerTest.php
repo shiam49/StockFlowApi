@@ -10,12 +10,15 @@ use Doctrine\ORM\Mapping\Driver\XmlDriver;
 use Makamay\StockFlow\Application\Cache\CacheInterface;
 use Makamay\StockFlow\Application\Product\CachedProductReader;
 use Makamay\StockFlow\Application\Product\ProductReaderInterface;
+use Makamay\StockFlow\Application\RateLimit\RateLimiterInterface;
 use Makamay\StockFlow\Application\Transaction\TransactionManager;
 use Makamay\StockFlow\Application\User\AccessTokenIssuerInterface;
 use Makamay\StockFlow\Application\User\AccessTokenVerifierInterface;
 use Makamay\StockFlow\Application\User\PasswordHasherInterface;
+use Makamay\StockFlow\Http\Api\Middleware\RateLimitMiddleware;
 use Makamay\StockFlow\Infrastructure\Doctrine\DoctrineTransactionManager;
 use Makamay\StockFlow\Infrastructure\Redis\RedisCache;
+use Makamay\StockFlow\Infrastructure\Redis\RedisRateLimiter;
 use Makamay\StockFlow\Infrastructure\Security\Argon2idPasswordHasher;
 use Makamay\StockFlow\Infrastructure\Security\JwtAccessTokenIssuer;
 use Makamay\StockFlow\Infrastructure\Security\JwtAccessTokenVerifier;
@@ -73,6 +76,12 @@ final class ContainerTest extends TestCase
             ],
             'refresh_tokens' => [
                 'ttl_seconds' => (int) self::env('REFRESH_TOKEN_TTL_SECONDS'),
+            ],
+            'rate_limits' => [
+                'window_seconds' => 60,
+                'login' => 1000,
+                'register' => 1000,
+                'token_refresh' => 1000,
             ],
             'logger' => [
                 'name' => 'stockflow',
@@ -180,6 +189,18 @@ final class ContainerTest extends TestCase
         self::assertInstanceOf(ContainerInterface::class, $container);
 
         self::assertInstanceOf(Argon2idPasswordHasher::class, $container->get(PasswordHasherInterface::class));
+    }
+
+    #[Test]
+    public function container_provides_the_redis_rate_limiter_and_the_route_middlewares(): void
+    {
+        $container = require dirname(__DIR__, 2) . '/config/bootstrap.php';
+        self::assertInstanceOf(ContainerInterface::class, $container);
+
+        self::assertInstanceOf(RedisRateLimiter::class, $container->get(RateLimiterInterface::class));
+        self::assertInstanceOf(RateLimitMiddleware::class, $container->get('rate_limit.login'));
+        self::assertInstanceOf(RateLimitMiddleware::class, $container->get('rate_limit.register'));
+        self::assertInstanceOf(RateLimitMiddleware::class, $container->get('rate_limit.token_refresh'));
     }
 
     /**

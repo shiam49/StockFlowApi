@@ -102,6 +102,11 @@ final class HttpErrorHandler extends ErrorHandler
             $response = $response->withHeader('Allow', implode(', ', $exception->getAllowedMethods()));
         }
 
+        // Tells the client how many seconds to wait before trying again.
+        if ($exception instanceof TooManyRequestsException) {
+            $response = $response->withHeader('Retry-After', (string) $exception->retryAfterSeconds);
+        }
+
         // HTTP requires a 401 response to say how to authenticate.
         if ($this->statusCode === 401) {
             $response = $response->withHeader('WWW-Authenticate', 'Bearer');

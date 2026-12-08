@@ -33,6 +33,12 @@ $dotenv->required(['JWT_TTL_SECONDS', 'REFRESH_TOKEN_TTL_SECONDS'])->isInteger()
     'must be greater than 0',
 );
 
+// Requests per client IP per minute (see RateLimitMiddleware).
+$dotenv->required(['RATE_LIMIT_LOGIN', 'RATE_LIMIT_REGISTER', 'RATE_LIMIT_TOKEN_REFRESH'])->isInteger()->assert(
+    static fn(?string $limit): bool => (int) $limit > 0,
+    'must be greater than 0',
+);
+
 // The test suite needs the name of its own database.
 if (($_ENV['APP_ENV'] ?? $_SERVER['APP_ENV'] ?? null) === 'test') {
     $dotenv->required('DB_TEST_NAME')->notEmpty();

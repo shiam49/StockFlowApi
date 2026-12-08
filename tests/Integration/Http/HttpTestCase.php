@@ -41,11 +41,12 @@ abstract class HttpTestCase extends TestCase
      * in the Authorization header.
      *
      * @param array<mixed>|string|null $body
+     * @param array<string, mixed> $serverParams
      */
-    protected function createRequest(string $method, string $uri, array|string|null $body = null): ServerRequestInterface
+    protected function createRequest(string $method, string $uri, array|string|null $body = null, array $serverParams = []): ServerRequestInterface
     {
         $request = (new ServerRequestFactory())
-            ->createServerRequest($method, $uri)
+            ->createServerRequest($method, $uri, $serverParams)
             ->withHeader('Accept', 'application/json');
 
         if ($this->accessToken !== null) {

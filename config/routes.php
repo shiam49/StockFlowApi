@@ -39,9 +39,9 @@ return function (App $app): void {
     $app->group('/v1', function (RouteCollectorProxy $v1): void {
         // Public: no access token needed.
         $v1->get('/health', HealthAction::class);
-        $v1->post('/register', RegisterAction::class);
-        $v1->post('/login', LoginAction::class);
-        $v1->post('/token/refresh', RefreshTokenAction::class);
+        $v1->post('/register', RegisterAction::class)->add('rate_limit.register');
+        $v1->post('/login', LoginAction::class)->add('rate_limit.login');
+        $v1->post('/token/refresh', RefreshTokenAction::class)->add('rate_limit.token_refresh');
         $v1->post('/logout', LogoutAction::class);
         $v1->get('/products', ListProductsAction::class);
         $v1->get('/products/{id}', GetProductAction::class);

@@ -26,6 +26,7 @@ use Makamay\StockFlow\Application\Product\CachedProductReader;
 use Makamay\StockFlow\Application\Product\ProductReader;
 use Makamay\StockFlow\Application\Product\ProductReaderInterface;
 use Makamay\StockFlow\Application\Product\ProductRepositoryInterface;
+use Makamay\StockFlow\Application\RateLimit\RateLimiterInterface;
 use Makamay\StockFlow\Application\Transaction\TransactionManager;
 use Makamay\StockFlow\Application\User\AccessTokenIssuerInterface;
 use Makamay\StockFlow\Application\User\AccessTokenVerifierInterface;
@@ -34,6 +35,7 @@ use Makamay\StockFlow\Application\User\RefreshTokenIssuer;
 use Makamay\StockFlow\Application\User\RefreshTokenRepositoryInterface;
 use Makamay\StockFlow\Application\User\UserRepositoryInterface;
 use Makamay\StockFlow\Http\Api\Action\HealthAction;
+use Makamay\StockFlow\Http\Api\Middleware\RateLimitMiddleware;
 use Makamay\StockFlow\Http\Api\Response\JsonResponseWriter;
 use Makamay\StockFlow\Infrastructure\Doctrine\CategoryRepository;
 use Makamay\StockFlow\Infrastructure\Doctrine\CustomerRepository;
@@ -49,6 +51,7 @@ use Makamay\StockFlow\Infrastructure\Doctrine\StockMovementRepository;
 use Makamay\StockFlow\Infrastructure\Doctrine\UserRepository;
 use Makamay\StockFlow\Infrastructure\Redis\RedisCache;
 use Makamay\StockFlow\Infrastructure\Redis\RedisHealthCheck;
+use Makamay\StockFlow\Infrastructure\Redis\RedisRateLimiter;
 use Makamay\StockFlow\Infrastructure\Security\Argon2idPasswordHasher;
 use Makamay\StockFlow\Infrastructure\Security\JwtAccessTokenIssuer;
 use Makamay\StockFlow\Infrastructure\Security\JwtAccessTokenVerifier;
@@ -205,6 +208,32 @@ return [
         $settings = $container->get('settings');
 
         return new RefreshTokenIssuer($refreshTokens, $settings['refresh_tokens']['ttl_seconds']);
+    },
+
+    // Rate limits are counted in Redis.
+    RateLimiterInterface::class => get(RedisRateLimiter::class),
+
+    // One rate limit middleware per limited route, used by name in
+    // config/routes.php: requests per client IP per minute, from the settings.
+    'rate_limit.login' => static function (ContainerInterface $container, RateLimiterInterface $limiter): RateLimitMiddleware {
+        /** @var array{rate_limits: array{window_seconds: int, login: int}} $settings */
+        $settings = $container->get('settings');
+
+        return new RateLimitMiddleware($limiter, 'login', $settings['rate_limits']['login'], $settings['rate_limits']['window_seconds']);
+    },
+
+    'rate_limit.register' => static function (ContainerInterface $container, RateLimiterInterface $limiter): RateLimitMiddleware {
+        /** @var array{rate_limits: array{window_seconds: int, register: int}} $settings */
+        $settings = $container->get('settings');
+
+        return new RateLimitMiddleware($limiter, 'register', $settings['rate_limits']['register'], $settings['rate_limits']['window_seconds']);
+    },
+
+    'rate_limit.token_refresh' => static function (ContainerInterface $container, RateLimiterInterface $limiter): RateLimitMiddleware {
+        /** @var array{rate_limits: array{window_seconds: int, token_refresh: int}} $settings */
+        $settings = $container->get('settings');
+
+        return new RateLimitMiddleware($limiter, 'token_refresh', $settings['rate_limits']['token_refresh'], $settings['rate_limits']['window_seconds']);
     },
 
     // The cache is stored in Redis.

@@ -11,6 +11,7 @@ use Makamay\StockFlow\Application\User\InvalidCredentialsException;
 use Makamay\StockFlow\Domain\Category\CategoryId;
 use Makamay\StockFlow\Http\Api\Error\FieldConflictException;
 use Makamay\StockFlow\Http\Api\Error\HttpErrorHandler;
+use Makamay\StockFlow\Http\Api\Error\TooManyRequestsException;
 use Makamay\StockFlow\Http\Api\Validation\ValidationException;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
@@ -152,6 +153,23 @@ final class HttpErrorHandlerTest extends TestCase
         self::assertSame(403, $response->getStatusCode());
         self::assertSame(
             '{"type":"about:blank","title":"Forbidden","status":403,"detail":"Customers may only use their own customer ID."}',
+            (string) $response->getBody(),
+        );
+        self::assertSame([], $logs->getRecords());
+    }
+
+    #[Test]
+    public function too_many_requests_returns_429_with_retry_after_and_is_not_logged(): void
+    {
+        $request = (new ServerRequestFactory())->createServerRequest('POST', '/v1/login');
+        $logs = new TestHandler();
+
+        $response = $this->response(new TooManyRequestsException($request, 42), displayErrorDetails: false, logs: $logs);
+
+        self::assertSame(429, $response->getStatusCode());
+        self::assertSame('42', $response->getHeaderLine('Retry-After'));
+        self::assertSame(
+            '{"type":"about:blank","title":"Too Many Requests","status":429,"detail":"Too many requests. Try again later."}',
             (string) $response->getBody(),
         );
         self::assertSame([], $logs->getRecords());

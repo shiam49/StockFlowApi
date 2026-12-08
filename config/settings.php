@@ -63,6 +63,13 @@ return [
         // How long a refresh token is valid; each refresh gives a new one.
         'ttl_seconds' => (int) $env('REFRESH_TOKEN_TTL_SECONDS'),
     ],
+    'rate_limits' => [
+        // Requests per client IP in each window, for the public auth endpoints.
+        'window_seconds' => 60,
+        'login' => (int) $env('RATE_LIMIT_LOGIN'),
+        'register' => (int) $env('RATE_LIMIT_REGISTER'),
+        'token_refresh' => (int) $env('RATE_LIMIT_TOKEN_REFRESH'),
+    ],
     'logger' => [
         'name' => 'stockflow',
         'stream' => $env('LOG_STREAM'),

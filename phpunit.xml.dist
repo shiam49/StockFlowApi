@@ -50,6 +50,12 @@
         <env name="JWT_TTL_SECONDS" value="900"/>
         <env name="REFRESH_TOKEN_TTL_SECONDS" value="2592000"/>
 
+        <!-- Forced: high rate limits, so tests that log in or register many
+             times are never refused. RateLimitTest sets a low limit itself. -->
+        <env name="RATE_LIMIT_LOGIN" value="1000" force="true"/>
+        <env name="RATE_LIMIT_REGISTER" value="1000" force="true"/>
+        <env name="RATE_LIMIT_TOKEN_REFRESH" value="1000" force="true"/>
+
         <!-- Forced: tests never write logs to the console, even when
              LOG_STREAM is set on the machine running them. -->
         <env name="LOG_STREAM" value="php://memory" force="true"/>
