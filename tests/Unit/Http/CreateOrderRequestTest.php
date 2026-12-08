@@ -32,7 +32,7 @@ final class CreateOrderRequestTest extends TestCase
             ],
         ]);
 
-        self::assertSame(self::CUSTOMER_ID, $request->customerId->value);
+        self::assertSame(self::CUSTOMER_ID, $request->customerId?->value);
         self::assertSame(
             [[self::PRODUCT_ID, 2], [$otherProductId, CreateOrderRequest::MAX_QUANTITY]],
             array_map(static fn(OrderLineInput $line): array => [$line->productId->value, $line->quantity], $request->lines),
@@ -40,10 +40,18 @@ final class CreateOrderRequestTest extends TestCase
     }
 
     #[Test]
+    public function customer_id_may_be_left_out(): void
+    {
+        $request = CreateOrderRequest::fromParsedBody(['lines' => [['productId' => self::PRODUCT_ID, 'quantity' => 1]]]);
+
+        // CreateOrderAction then uses the customer's own ID (or asks an admin for one).
+        self::assertNull($request->customerId);
+    }
+
+    #[Test]
     public function it_reports_every_missing_field_at_once(): void
     {
         self::assertSame([
-            'customerId' => ['This field is required.'],
             'lines' => ['This field is required.'],
         ], self::errorsFor(null));
     }

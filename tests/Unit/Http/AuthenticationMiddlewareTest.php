@@ -7,6 +7,7 @@ namespace Makamay\StockFlow\Tests\Unit\Http;
 use Makamay\StockFlow\Application\User\AccessTokenVerifierInterface;
 use Makamay\StockFlow\Application\User\AuthenticatedUser;
 use Makamay\StockFlow\Application\User\InvalidAccessTokenException;
+use Makamay\StockFlow\Domain\Customer\CustomerId;
 use Makamay\StockFlow\Domain\User\Role;
 use Makamay\StockFlow\Domain\User\UserId;
 use Makamay\StockFlow\Http\Api\Middleware\AuthenticationMiddleware;
@@ -82,7 +83,7 @@ final class AuthenticationMiddlewareTest extends TestCase
                     throw InvalidAccessTokenException::create();
                 }
 
-                return new AuthenticatedUser(UserId::generate(), Role::Customer);
+                return AuthenticatedUser::customer(UserId::generate(), CustomerId::generate());
             }
         };
 

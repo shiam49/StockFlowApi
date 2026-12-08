@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace Makamay\StockFlow\Tests\Unit\Http;
 
+use Makamay\StockFlow\Application\Order\ListOrders;
+use Makamay\StockFlow\Application\User\AuthenticatedUser;
 use Makamay\StockFlow\Domain\Customer\Customer;
 use Makamay\StockFlow\Domain\Customer\CustomerId;
 use Makamay\StockFlow\Domain\Customer\Email;
 use Makamay\StockFlow\Domain\Order\Order;
 use Makamay\StockFlow\Domain\Order\OrderId;
+use Makamay\StockFlow\Domain\User\UserId;
 use Makamay\StockFlow\Http\Api\Action\ListOrdersAction;
+use Makamay\StockFlow\Http\Api\Middleware\AuthenticationMiddleware;
 use Makamay\StockFlow\Http\Api\Response\JsonResponseWriter;
 use Makamay\StockFlow\Http\Api\Response\OrderResponse;
 use Makamay\StockFlow\Tests\Unit\Application\Order\InMemoryOrderRepository;
@@ -33,7 +37,7 @@ final class ListOrdersActionTest extends TestCase
         foreach ($all as $order) {
             $orders->save($order);
         }
-        $action = new ListOrdersAction(new JsonResponseWriter(), $orders);
+        $action = new ListOrdersAction(new JsonResponseWriter(), new ListOrders($orders));
 
         $first = self::call($action, ['limit' => '2']);
         self::assertSame([OrderResponse::fromOrder($all[2]), OrderResponse::fromOrder($all[1])], $first['data'] ?? null);
@@ -51,7 +55,10 @@ final class ListOrdersActionTest extends TestCase
      */
     private static function call(ListOrdersAction $action, array $query): array
     {
-        $request = (new ServerRequestFactory())->createServerRequest('GET', '/v1/orders')->withQueryParams($query);
+        $request = (new ServerRequestFactory())
+            ->createServerRequest('GET', '/v1/orders')
+            ->withQueryParams($query)
+            ->withAttribute(AuthenticationMiddleware::ATTRIBUTE, AuthenticatedUser::admin(UserId::generate()));
         $response = $action($request, (new ResponseFactory())->createResponse());
         self::assertSame(200, $response->getStatusCode());
         $body = json_decode((string) $response->getBody(), true, flags: JSON_THROW_ON_ERROR);

@@ -4,6 +4,9 @@
                   xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
 
     <entity name="Makamay\StockFlow\Domain\Product\Product" table="products">
+    <!-- Indexes for GET /v1/products filters.
+             InnoDB includes the primary key in each index, keeping results sorted by ID.
+             Category-only queries use the existing category_id index. -->
         <unique-constraints>
             <unique-constraint name="uniq_products_sku" columns="sku"/>
         </unique-constraints>

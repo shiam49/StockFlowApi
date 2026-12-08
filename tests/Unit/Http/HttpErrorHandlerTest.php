@@ -6,6 +6,7 @@ namespace Makamay\StockFlow\Tests\Unit\Http;
 
 use Makamay\StockFlow\Application\Category\CategoryNameAlreadyExistsException;
 use Makamay\StockFlow\Application\Category\CategoryNotFoundException;
+use Makamay\StockFlow\Application\User\ActingForOtherCustomerException;
 use Makamay\StockFlow\Application\User\InvalidCredentialsException;
 use Makamay\StockFlow\Domain\Category\CategoryId;
 use Makamay\StockFlow\Http\Api\Error\FieldConflictException;
@@ -136,6 +137,21 @@ final class HttpErrorHandlerTest extends TestCase
         self::assertSame('Bearer', $response->getHeaderLine('WWW-Authenticate'));
         self::assertSame(
             '{"type":"about:blank","title":"Unauthorized","status":401,"detail":"The email or password is wrong."}',
+            (string) $response->getBody(),
+        );
+        self::assertSame([], $logs->getRecords());
+    }
+
+    #[Test]
+    public function access_denied_returns_403_and_is_not_logged(): void
+    {
+        $logs = new TestHandler();
+
+        $response = $this->response(ActingForOtherCustomerException::create(), displayErrorDetails: false, logs: $logs);
+
+        self::assertSame(403, $response->getStatusCode());
+        self::assertSame(
+            '{"type":"about:blank","title":"Forbidden","status":403,"detail":"Customers may only use their own customer ID."}',
             (string) $response->getBody(),
         );
         self::assertSame([], $logs->getRecords());

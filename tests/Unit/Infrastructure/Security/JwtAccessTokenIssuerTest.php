@@ -40,6 +40,7 @@ final class JwtAccessTokenIssuerTest extends TestCase
         self::assertTrue($token->hasBeenIssuedBy('stockflow'));
         self::assertSame($user->id()->value, $token->claims()->get('sub'));
         self::assertSame('customer', $token->claims()->get('role'));
+        self::assertSame($user->customer()?->id()->value, $token->claims()->get('cid'));
 
         $issuedAt = $token->claims()->get('iat');
         $expiresAt = $token->claims()->get('exp');
@@ -51,6 +52,19 @@ final class JwtAccessTokenIssuerTest extends TestCase
 
         // Whole seconds in the token itself, not decimals.
         self::assertMatchesRegularExpression('/"iat":\d+,/', self::payloadJson($accessToken->value));
+    }
+
+    #[Test]
+    public function an_admin_token_has_no_customer_id(): void
+    {
+        $admin = User::admin(UserId::generate(), Email::fromString('admin@example.com'), 'hash');
+
+        $accessToken = (new JwtAccessTokenIssuer(self::configuration(self::SECRET), 900))->issue($admin);
+
+        $token = self::configuration(self::SECRET)->parser()->parse($accessToken->value);
+        self::assertInstanceOf(UnencryptedToken::class, $token);
+        self::assertSame('admin', $token->claims()->get('role'));
+        self::assertFalse($token->claims()->has('cid'));
     }
 
     #[Test]

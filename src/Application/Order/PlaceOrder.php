@@ -6,6 +6,7 @@ namespace Makamay\StockFlow\Application\Order;
 
 use Makamay\StockFlow\Application\Inventory\StockItemRepositoryInterface;
 use Makamay\StockFlow\Application\Transaction\TransactionManager;
+use Makamay\StockFlow\Application\User\AuthenticatedUser;
 use Makamay\StockFlow\Domain\Order\Order;
 use Makamay\StockFlow\Domain\Order\OrderId;
 use Makamay\StockFlow\Domain\Order\OrderLine;
@@ -31,16 +32,23 @@ final readonly class PlaceOrder
     ) {}
 
     /**
+     * @param AuthenticatedUser $caller a customer may only place their own orders
+     *
      * @throws OrderNotFoundException
      * @throws OrderStatusChangeNotAllowedException when the order is not a draft
      * @throws InsufficientStockForOrderException   when a line asks for more than is available
      */
-    public function handle(OrderId $id): Order
+    public function handle(AuthenticatedUser $caller, OrderId $id): Order
     {
-        return $this->transactions->transactional(function () use ($id): Order {
+        return $this->transactions->transactional(function () use ($caller, $id): Order {
             // Lock the order first: a second request placing the same order
             // waits here and then sees that it is no longer a draft.
             $order = $this->orders->getForUpdate($id);
+
+            // Another customer's order is treated as unknown.
+            if (!$caller->mayActFor($order->customer()->id())) {
+                throw OrderNotFoundException::withId($id);
+            }
 
             if (!$order->canMoveTo(OrderStatus::Placed)) {
                 throw OrderStatusChangeNotAllowedException::for($order, OrderStatus::Placed);

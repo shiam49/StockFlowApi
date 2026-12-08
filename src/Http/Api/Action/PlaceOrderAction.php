@@ -7,6 +7,7 @@ namespace Makamay\StockFlow\Http\Api\Action;
 use Makamay\StockFlow\Application\Order\InsufficientStockForOrderException;
 use Makamay\StockFlow\Application\Order\PlaceOrder;
 use Makamay\StockFlow\Http\Api\Error\FieldConflictException;
+use Makamay\StockFlow\Http\Api\Request\AuthenticatedUserFromRequest;
 use Makamay\StockFlow\Http\Api\Request\OrderIdFromPath;
 use Makamay\StockFlow\Http\Api\Response\JsonResponseWriter;
 use Makamay\StockFlow\Http\Api\Response\OrderResponse;
@@ -19,7 +20,7 @@ use Psr\Http\Message\ServerRequestInterface;
  *
  * 200 with the order. 409 when it is not a draft, or when lines ask for more
  * than is available (every short line as a field error, e.g.
- * "lines.0.productId"). 404 for an unknown order.
+ * "lines.0.productId"). 404 for an unknown order, or another customer's.
  */
 final readonly class PlaceOrderAction
 {
@@ -33,10 +34,11 @@ final readonly class PlaceOrderAction
      */
     public function __invoke(ServerRequestInterface $request, ResponseInterface $response, array $args): ResponseInterface
     {
+        $caller = AuthenticatedUserFromRequest::read($request);
         $id = OrderIdFromPath::read($request, $args);
 
         try {
-            $order = $this->placeOrder->handle($id);
+            $order = $this->placeOrder->handle($caller, $id);
         } catch (InsufficientStockForOrderException $exception) {
             $errors = [];
             foreach ($exception->problems() as $position => $message) {

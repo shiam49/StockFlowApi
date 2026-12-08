@@ -8,6 +8,7 @@ use Makamay\StockFlow\Application\Order\InsufficientStockForOrderException;
 use Makamay\StockFlow\Application\Order\OrderNotFoundException;
 use Makamay\StockFlow\Application\Order\OrderStatusChangeNotAllowedException;
 use Makamay\StockFlow\Application\Order\PlaceOrder;
+use Makamay\StockFlow\Application\User\AuthenticatedUser;
 use Makamay\StockFlow\Domain\Category\Category;
 use Makamay\StockFlow\Domain\Category\CategoryId;
 use Makamay\StockFlow\Domain\Customer\Customer;
@@ -22,6 +23,7 @@ use Makamay\StockFlow\Domain\Product\Product;
 use Makamay\StockFlow\Domain\Product\ProductId;
 use Makamay\StockFlow\Domain\Product\Sku;
 use Makamay\StockFlow\Domain\Shared\Money;
+use Makamay\StockFlow\Domain\User\UserId;
 use Makamay\StockFlow\Tests\Unit\Application\InMemoryTransactionManager;
 use Makamay\StockFlow\Tests\Unit\Application\Inventory\InMemoryStockItemRepository;
 use PHPUnit\Framework\Attributes\Test;
@@ -56,7 +58,7 @@ final class PlaceOrderTest extends TestCase
         $mug = $this->productWithStock('MUG-WHT', 5);
         $order = $this->order([[$tshirt, 3], [$mug, 5]]);
 
-        $placed = $this->useCase()->handle($order->id());
+        $placed = $this->useCase()->handle(self::admin(), $order->id());
 
         self::assertSame($order, $placed);
         self::assertSame(OrderStatus::Placed, $order->status());
@@ -73,7 +75,7 @@ final class PlaceOrderTest extends TestCase
         $third = $this->productWithStock('CAP-RED', 10);
         $order = $this->order([[$third, 1], [$first, 1], [$second, 1]]);
 
-        $this->useCase()->handle($order->id());
+        $this->useCase()->handle(self::admin(), $order->id());
 
         $expected = [$first->id()->value, $second->id()->value, $third->id()->value];
         sort($expected);
@@ -89,7 +91,7 @@ final class PlaceOrderTest extends TestCase
         $order = $this->order([[$tshirt, 5], [$mug, 1], [$cap, 1]]);
 
         try {
-            $this->useCase()->handle($order->id());
+            $this->useCase()->handle(self::admin(), $order->id());
             self::fail('Expected an InsufficientStockForOrderException.');
         } catch (InsufficientStockForOrderException $exception) {
             self::assertSame('Not enough stock to place the order.', $exception->getMessage());
@@ -108,10 +110,10 @@ final class PlaceOrderTest extends TestCase
     {
         $tshirt = $this->productWithStock('TSH-BLK-M', 10);
         $order = $this->order([[$tshirt, 3]]);
-        $this->useCase()->handle($order->id());
+        $this->useCase()->handle(self::admin(), $order->id());
 
         try {
-            $this->useCase()->handle($order->id());
+            $this->useCase()->handle(self::admin(), $order->id());
             self::fail('Expected an OrderStatusChangeNotAllowedException.');
         } catch (OrderStatusChangeNotAllowedException $exception) {
             self::assertSame(
@@ -127,7 +129,35 @@ final class PlaceOrderTest extends TestCase
     {
         $this->expectException(OrderNotFoundException::class);
 
-        $this->useCase()->handle(OrderId::generate());
+        $this->useCase()->handle(self::admin(), OrderId::generate());
+    }
+
+    #[Test]
+    public function a_customer_may_place_their_own_order(): void
+    {
+        $order = $this->order([[$this->productWithStock('TSH-BLK-M', 10), 2]]);
+
+        $this->useCase()->handle(AuthenticatedUser::customer(UserId::generate(), $this->customer->id()), $order->id());
+
+        self::assertSame(OrderStatus::Placed, $order->status());
+    }
+
+    #[Test]
+    public function another_customers_order_is_not_found_and_nothing_is_reserved(): void
+    {
+        $tshirt = $this->productWithStock('TSH-BLK-M', 10);
+        $order = $this->order([[$tshirt, 2]]);
+        $otherCustomer = AuthenticatedUser::customer(UserId::generate(), CustomerId::generate());
+
+        try {
+            $this->useCase()->handle($otherCustomer, $order->id());
+            self::fail('Expected an OrderNotFoundException.');
+        } catch (OrderNotFoundException $exception) {
+            self::assertSame(sprintf('Order "%s" was not found.', $order->id()->value), $exception->getMessage());
+        }
+
+        self::assertSame(OrderStatus::Draft, $order->status());
+        $this->assertStock($tshirt, onHand: 10, reserved: 0);
     }
 
     private function productWithStock(string $sku, int $onHand): Product
@@ -166,6 +196,11 @@ final class PlaceOrderTest extends TestCase
             ['onHand' => $onHand, 'reserved' => $reserved],
             ['onHand' => $stockItem->onHand(), 'reserved' => $stockItem->reserved()],
         );
+    }
+
+    private static function admin(): AuthenticatedUser
+    {
+        return AuthenticatedUser::admin(UserId::generate());
     }
 
     private function useCase(): PlaceOrder

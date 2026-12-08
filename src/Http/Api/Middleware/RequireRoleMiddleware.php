@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace Makamay\StockFlow\Http\Api\Middleware;
 
-use LogicException;
-use Makamay\StockFlow\Application\User\AuthenticatedUser;
 use Makamay\StockFlow\Domain\User\Role;
+use Makamay\StockFlow\Http\Api\Request\AuthenticatedUserFromRequest;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -30,12 +29,8 @@ final readonly class RequireRoleMiddleware implements MiddlewareInterface
      */
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $user = $request->getAttribute(AuthenticationMiddleware::ATTRIBUTE);
-
-        // A wrongly built route group, not a client error: 500.
-        if (!$user instanceof AuthenticatedUser) {
-            throw new LogicException('RequireRoleMiddleware needs AuthenticationMiddleware to run first.');
-        }
+        // Without AuthenticationMiddleware first this is a programming error (500).
+        $user = AuthenticatedUserFromRequest::read($request);
 
         if (!$user->hasRole($this->role)) {
             throw new HttpForbiddenException($request, sprintf('Only users with the %s role may do this.', $this->role->value));

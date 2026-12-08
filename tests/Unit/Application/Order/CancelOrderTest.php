@@ -7,6 +7,7 @@ namespace Makamay\StockFlow\Tests\Unit\Application\Order;
 use Makamay\StockFlow\Application\Order\CancelOrder;
 use Makamay\StockFlow\Application\Order\OrderNotFoundException;
 use Makamay\StockFlow\Application\Order\OrderStatusChangeNotAllowedException;
+use Makamay\StockFlow\Application\User\AuthenticatedUser;
 use Makamay\StockFlow\Domain\Category\Category;
 use Makamay\StockFlow\Domain\Category\CategoryId;
 use Makamay\StockFlow\Domain\Customer\Customer;
@@ -21,6 +22,7 @@ use Makamay\StockFlow\Domain\Product\Product;
 use Makamay\StockFlow\Domain\Product\ProductId;
 use Makamay\StockFlow\Domain\Product\Sku;
 use Makamay\StockFlow\Domain\Shared\Money;
+use Makamay\StockFlow\Domain\User\UserId;
 use Makamay\StockFlow\Tests\Unit\Application\InMemoryTransactionManager;
 use Makamay\StockFlow\Tests\Unit\Application\Inventory\InMemoryStockItemRepository;
 use PHPUnit\Framework\Attributes\Test;
@@ -48,7 +50,7 @@ final class CancelOrderTest extends TestCase
         $mug = $this->productWithStock('MUG-WHT', onHand: 5, reserved: 5);
         $order = $this->order([[$tshirt, 3], [$mug, 5]], OrderStatus::Placed);
 
-        $cancelled = $this->useCase()->handle($order->id(), 'The customer changed their mind.');
+        $cancelled = $this->useCase()->handle(self::admin(), $order->id(), 'The customer changed their mind.');
 
         self::assertSame($order, $cancelled);
         self::assertSame(OrderStatus::Cancelled, $order->status());
@@ -67,7 +69,7 @@ final class CancelOrderTest extends TestCase
         $tshirt = $this->productWithStock('TSH-BLK-M', onHand: 10, reserved: 3);
         $order = $this->order([[$tshirt, 3]], OrderStatus::Paid);
 
-        $this->useCase()->handle($order->id());
+        $this->useCase()->handle(self::admin(), $order->id());
 
         self::assertSame(OrderStatus::Cancelled, $order->status());
         self::assertNull($order->cancelReason());
@@ -80,7 +82,7 @@ final class CancelOrderTest extends TestCase
         $tshirt = $this->productWithStock('TSH-BLK-M', onHand: 10, reserved: 0);
         $order = $this->order([[$tshirt, 3]], OrderStatus::Draft);
 
-        $this->useCase()->handle($order->id());
+        $this->useCase()->handle(self::admin(), $order->id());
 
         self::assertSame(OrderStatus::Cancelled, $order->status());
         self::assertSame([], $this->stockItems->lockedProductIds);
@@ -92,10 +94,10 @@ final class CancelOrderTest extends TestCase
     {
         $tshirt = $this->productWithStock('TSH-BLK-M', onHand: 10, reserved: 5);
         $order = $this->order([[$tshirt, 3]], OrderStatus::Placed);
-        $this->useCase()->handle($order->id());
+        $this->useCase()->handle(self::admin(), $order->id());
 
         try {
-            $this->useCase()->handle($order->id());
+            $this->useCase()->handle(self::admin(), $order->id());
             self::fail('Expected an OrderStatusChangeNotAllowedException.');
         } catch (OrderStatusChangeNotAllowedException $exception) {
             self::assertSame(
@@ -112,7 +114,34 @@ final class CancelOrderTest extends TestCase
     {
         $this->expectException(OrderNotFoundException::class);
 
-        $this->useCase()->handle(OrderId::generate());
+        $this->useCase()->handle(self::admin(), OrderId::generate());
+    }
+
+    #[Test]
+    public function a_customer_may_cancel_their_own_order(): void
+    {
+        $order = $this->order([[$this->productWithStock('TSH-BLK-M', 10, 2), 2]], OrderStatus::Placed);
+
+        $this->useCase()->handle(AuthenticatedUser::customer(UserId::generate(), $order->customer()->id()), $order->id());
+
+        self::assertSame(OrderStatus::Cancelled, $order->status());
+    }
+
+    #[Test]
+    public function another_customers_order_is_not_found_and_stays_as_it_was(): void
+    {
+        $tshirt = $this->productWithStock('TSH-BLK-M', 10, 2);
+        $order = $this->order([[$tshirt, 2]], OrderStatus::Placed);
+        $otherCustomer = AuthenticatedUser::customer(UserId::generate(), CustomerId::generate());
+
+        try {
+            $this->useCase()->handle($otherCustomer, $order->id());
+            self::fail('Expected an OrderNotFoundException.');
+        } catch (OrderNotFoundException) {
+            self::assertSame(OrderStatus::Placed, $order->status());
+        }
+
+        $this->assertStock($tshirt, onHand: 10, reserved: 2);
     }
 
     private function productWithStock(string $sku, int $onHand, int $reserved): Product
@@ -160,6 +189,11 @@ final class CancelOrderTest extends TestCase
             ['onHand' => $onHand, 'reserved' => $reserved],
             ['onHand' => $stockItem->onHand(), 'reserved' => $stockItem->reserved()],
         );
+    }
+
+    private static function admin(): AuthenticatedUser
+    {
+        return AuthenticatedUser::admin(UserId::generate());
     }
 
     private function useCase(): CancelOrder

@@ -4,6 +4,14 @@
                   xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
 
     <entity name="Makamay\StockFlow\Domain\Order\Order" table="orders">
+        <!-- Indexes for GET /v1/orders filters.
+             InnoDB includes the primary key in each index, keeping results sorted by ID.
+             Customer-only queries use the existing customer_id index. -->
+        <indexes>
+            <index name="idx_orders_customer_status" columns="customer_id,status"/>
+            <index name="idx_orders_status" columns="status"/>
+        </indexes>
+
         <!-- No generator: the application assigns the UUID (OrderId::generate()). -->
         <id name="id" type="guid"/>
 

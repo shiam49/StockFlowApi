@@ -11,20 +11,22 @@ use Makamay\StockFlow\Application\Product\ProductNotFoundException;
 use Makamay\StockFlow\Application\Product\ProductRepositoryInterface;
 use Makamay\StockFlow\Application\Transaction\ConflictingWriteException;
 use Makamay\StockFlow\Application\Transaction\TransactionManager;
+use Makamay\StockFlow\Application\User\ActingForOtherCustomerException;
+use Makamay\StockFlow\Application\User\AuthenticatedUser;
 use Makamay\StockFlow\Domain\Customer\CustomerId;
 use Makamay\StockFlow\Domain\Order\Order;
 use Makamay\StockFlow\Domain\Order\OrderId;
 use Makamay\StockFlow\Domain\Order\ProductCannotBeOrderedException;
 
 /**
- * Use case: create a draft order for a customer with its lines. The order
- * takes the currency of the first product found; every product must be
- * active and priced in that currency. Nothing is saved unless every line
- * can be added.
+ * Creates a draft order with its items for a customer.
+ * All products must be active and use the same currency.
+ * The order uses the currency of the first product.
+ * Nothing is saved if any item is invalid.
  *
- * With an Idempotency-Key, a repeated request returns the order the first
- * request created instead of creating another one. The key is saved in the
- * same transaction as the order, so either both exist or neither does.
+ * With an Idempotency-Key, repeated requests return the original order
+ * instead of creating a duplicate. The key and order are saved together
+ * in one transaction.
  */
 final readonly class CreateOrder
 {
@@ -37,17 +39,23 @@ final readonly class CreateOrder
     ) {}
 
     /**
+     * @param AuthenticatedUser    $caller         who sends the request; a customer may only order for themselves
      * @param list<OrderLineInput> $lines          at least one
      * @param string|null          $idempotencyKey the client's key for this order, if it sent one
      *
+     * @throws ActingForOtherCustomerException when a customer orders for another customer
      * @throws CustomerNotFoundException
      * @throws InvalidOrderLinesException    when a product doesn't exist or can't be ordered
      * @throws IdempotencyKeyReusedException when the key was used for a different request
      * @throws ConflictingWriteException     when a request with the same key is saved at the same moment
      * @throws InvalidArgumentException      when there are no lines or a quantity is less than 1
      */
-    public function handle(CustomerId $customerId, array $lines, ?string $idempotencyKey = null): CreateOrderResult
+    public function handle(AuthenticatedUser $caller, CustomerId $customerId, array $lines, ?string $idempotencyKey = null): CreateOrderResult
     {
+        if (!$caller->mayActFor($customerId)) {
+            throw ActingForOtherCustomerException::create();
+        }
+
         if ($lines === []) {
             throw new InvalidArgumentException('An order needs at least one line.');
         }
@@ -70,9 +78,8 @@ final readonly class CreateOrder
             $order = $this->createOrder($customerId, $lines);
             $this->orders->save($order);
 
-            // A second request with this key that is running right now can't
-            // see this key yet; the database's unique index refuses the
-            // later of the two (ConflictingWriteException).
+            // Prevents duplicate requests running at the same time.
+            // The database unique index rejects the second request.
             if ($idempotencyKey !== null) {
                 $this->idempotencyKeys->save(new IdempotencyKey($idempotencyKey, $requestHash, $order));
             }
@@ -121,9 +128,12 @@ final readonly class CreateOrder
     }
 
     /**
-     * A fingerprint of what was asked for, so a key reused for a different
-     * order is caught. Built from the parsed input, not the raw body, so
-     * whitespace or key order in the JSON doesn't matter.
+     * Builds a fingerprint of the order request so we can tell if an
+     * idempotency key is reused for a different order.
+     *
+     * It uses the parsed order lines, not the raw JSON body. That way two
+     * requests for the same order get the same fingerprint even if their
+     * JSON has different spacing or a different key order.
      *
      * @param list<OrderLineInput> $lines
      */

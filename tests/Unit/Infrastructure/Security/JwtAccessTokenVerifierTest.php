@@ -28,6 +28,8 @@ final class JwtAccessTokenVerifierTest extends TestCase
 
     private const string USER_ID = '0193a1d0-0000-7000-8000-000000000001';
 
+    private const string CUSTOMER_ID = '0193a1d0-0000-7000-8000-000000000002';
+
     #[Test]
     public function a_token_from_the_issuer_gives_the_user_id_and_role(): void
     {
@@ -39,6 +41,7 @@ final class JwtAccessTokenVerifierTest extends TestCase
 
         self::assertSame($user->id()->value, $authenticated->id->value);
         self::assertSame(Role::Customer, $authenticated->role);
+        self::assertSame($customer->id()->value, $authenticated->customerId?->value);
     }
 
     #[Test]
@@ -47,7 +50,10 @@ final class JwtAccessTokenVerifierTest extends TestCase
         $admin = User::admin(UserId::generate(), Email::fromString('admin@example.com'), 'hash');
         $token = (new JwtAccessTokenIssuer(self::configuration(), 900))->issue($admin)->value;
 
-        self::assertTrue((new JwtAccessTokenVerifier(self::configuration()))->verify($token)->hasRole(Role::Admin));
+        $authenticated = (new JwtAccessTokenVerifier(self::configuration()))->verify($token);
+
+        self::assertTrue($authenticated->hasRole(Role::Admin));
+        self::assertNull($authenticated->customerId);
     }
 
     #[Test]
@@ -78,6 +84,10 @@ final class JwtAccessTokenVerifierTest extends TestCase
         yield 'other issuer' => [self::token(static fn(Builder $b): Builder => self::valid($b, $userId)->issuedBy('someone-else'))];
         yield 'unknown role' => [self::token(static fn(Builder $b): Builder => self::valid($b, $userId)->withClaim('role', 'superuser'))];
         yield 'subject not a user ID' => [self::token(static fn(Builder $b): Builder => self::valid($b, $userId)->relatedTo('42'))];
+        yield 'customer without a customer ID' => [self::token(static fn(Builder $b): Builder => $b
+            ->issuedBy('stockflow')->relatedTo($userId)->withClaim('role', 'customer')
+            ->issuedAt($now)->expiresAt($now->modify('+15 minutes')))];
+        yield 'customer ID not a UUID' => [self::token(static fn(Builder $b): Builder => self::valid($b, $userId)->withClaim('cid', '42'))];
         yield 'signed with another secret' => [self::token(
             static fn(Builder $b): Builder => self::valid($b, $userId),
             'another-secret-that-is-also-32-bytes-long',
@@ -86,7 +96,8 @@ final class JwtAccessTokenVerifierTest extends TestCase
     }
 
     /**
-     * Valid claims (issuer, subject, role, 15 minutes); tests then change one.
+     * Valid claims of a customer (issuer, subject, role, customer ID,
+     * 15 minutes); tests then change one.
      *
      * @param non-empty-string $userId
      */
@@ -98,6 +109,7 @@ final class JwtAccessTokenVerifierTest extends TestCase
             ->issuedBy('stockflow')
             ->relatedTo($userId)
             ->withClaim('role', 'customer')
+            ->withClaim('cid', self::CUSTOMER_ID)
             ->issuedAt($now)
             ->expiresAt($now->modify('+15 minutes'));
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Makamay\StockFlow\Http\Api\Error;
 
+use Makamay\StockFlow\Application\Exception\AccessDeniedException;
 use Makamay\StockFlow\Application\Exception\AuthenticationException;
 use Makamay\StockFlow\Application\Exception\ConflictException;
 use Makamay\StockFlow\Application\Exception\NotFoundException;
@@ -55,6 +56,7 @@ final class HttpErrorHandler extends ErrorHandler
         return match (true) {
             $this->exception instanceof ValidationException => 422,
             $this->exception instanceof AuthenticationException => 401,
+            $this->exception instanceof AccessDeniedException => 403,
             $this->exception instanceof NotFoundException => 404,
             $this->exception instanceof ConflictException => 409,
             default => parent::determineStatusCode(),
@@ -117,6 +119,7 @@ final class HttpErrorHandler extends ErrorHandler
         return $exception instanceof HttpException
             || $exception instanceof ValidationException
             || $exception instanceof AuthenticationException
+            || $exception instanceof AccessDeniedException
             || $exception instanceof NotFoundException
             || $exception instanceof ConflictException;
     }

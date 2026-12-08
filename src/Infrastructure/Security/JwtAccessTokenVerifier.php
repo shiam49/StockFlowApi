@@ -14,6 +14,7 @@ use Lcobucci\JWT\Validation\Constraint\SignedWith;
 use Makamay\StockFlow\Application\User\AccessTokenVerifierInterface;
 use Makamay\StockFlow\Application\User\AuthenticatedUser;
 use Makamay\StockFlow\Application\User\InvalidAccessTokenException;
+use Makamay\StockFlow\Domain\Customer\CustomerId;
 use Makamay\StockFlow\Domain\User\Role;
 use Makamay\StockFlow\Domain\User\UserId;
 
@@ -56,13 +57,22 @@ final readonly class JwtAccessTokenVerifier implements AccessTokenVerifierInterf
 
         $userId = $token->claims()->get('sub');
         $role = $token->claims()->get('role');
+        $customerId = $token->claims()->get(JwtAccessTokenIssuer::CUSTOMER_ID_CLAIM);
 
-        if (!is_string($userId) || !is_string($role) || Role::tryFrom($role) === null) {
+        if (!is_string($userId) || !is_string($role)) {
             throw InvalidAccessTokenException::create();
         }
 
         try {
-            return new AuthenticatedUser(UserId::fromString($userId), Role::from($role));
+            return match (Role::tryFrom($role)) {
+                Role::Admin => AuthenticatedUser::admin(UserId::fromString($userId)),
+                // A customer token without a customer ID is invalid too.
+                Role::Customer => AuthenticatedUser::customer(
+                    UserId::fromString($userId),
+                    CustomerId::fromString(is_string($customerId) ? $customerId : ''),
+                ),
+                null => throw InvalidAccessTokenException::create(),
+            };
         } catch (InvalidArgumentException) {
             throw InvalidAccessTokenException::create();
         }

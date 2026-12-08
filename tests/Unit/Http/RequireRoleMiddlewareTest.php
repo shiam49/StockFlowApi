@@ -6,6 +6,7 @@ namespace Makamay\StockFlow\Tests\Unit\Http;
 
 use LogicException;
 use Makamay\StockFlow\Application\User\AuthenticatedUser;
+use Makamay\StockFlow\Domain\Customer\CustomerId;
 use Makamay\StockFlow\Domain\User\Role;
 use Makamay\StockFlow\Domain\User\UserId;
 use Makamay\StockFlow\Http\Api\Middleware\AuthenticationMiddleware;
@@ -53,7 +54,10 @@ final class RequireRoleMiddlewareTest extends TestCase
     {
         return (new ServerRequestFactory())
             ->createServerRequest('POST', '/v1/products')
-            ->withAttribute(AuthenticationMiddleware::ATTRIBUTE, new AuthenticatedUser(UserId::generate(), $role));
+            ->withAttribute(AuthenticationMiddleware::ATTRIBUTE, match ($role) {
+                Role::Admin => AuthenticatedUser::admin(UserId::generate()),
+                Role::Customer => AuthenticatedUser::customer(UserId::generate(), CustomerId::generate()),
+            });
     }
 
     private static function handler(): RequestHandlerInterface

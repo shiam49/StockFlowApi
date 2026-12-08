@@ -16,6 +16,9 @@ use Makamay\StockFlow\Http\Api\Validation\ValidationException;
  *     {"customerId": "<uuid>",
  *      "lines": [{"productId": "<uuid>", "quantity": 2}, ...]}
  *
+ * customerId is optional here: customers may leave it out (their own is
+ * used), admins must send it (CreateOrderAction checks that).
+ *
  * Errors in a line are reported as "lines.<position>.<field>", e.g.
  * "lines.0.quantity" for the first line.
  */
@@ -29,7 +32,7 @@ final readonly class CreateOrderRequest
      * @param list<OrderLineInput> $lines
      */
     private function __construct(
-        public CustomerId $customerId,
+        public ?CustomerId $customerId,
         public array $lines,
     ) {}
 
@@ -44,8 +47,10 @@ final readonly class CreateOrderRequest
         $body = is_array($body) ? $body : [];
         $errors = new ValidationErrors();
 
-        $customerId = $errors->requiredString($body['customerId'] ?? null, 'customerId', 36);
-        $errors->check('customerId', static fn() => CustomerId::fromString($customerId));
+        $customerId = $errors->optionalString($body['customerId'] ?? null, 'customerId');
+        if ($customerId !== null) {
+            $errors->check('customerId', static fn() => CustomerId::fromString($customerId));
+        }
 
         /** @var list<array{string, int}> $lines product ID and quantity per line */
         $lines = [];
@@ -66,7 +71,7 @@ final readonly class CreateOrderRequest
         $errors->throwIfAny();
 
         return new self(
-            CustomerId::fromString($customerId),
+            $customerId === null ? null : CustomerId::fromString($customerId),
             array_map(
                 static fn(array $line): OrderLineInput => new OrderLineInput(ProductId::fromString($line[0]), $line[1]),
                 $lines,

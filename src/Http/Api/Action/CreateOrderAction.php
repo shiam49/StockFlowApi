@@ -8,6 +8,7 @@ use Makamay\StockFlow\Application\Customer\CustomerNotFoundException;
 use Makamay\StockFlow\Application\Order\CreateOrder;
 use Makamay\StockFlow\Application\Order\IdempotencyKeyReusedException;
 use Makamay\StockFlow\Application\Order\InvalidOrderLinesException;
+use Makamay\StockFlow\Http\Api\Request\AuthenticatedUserFromRequest;
 use Makamay\StockFlow\Http\Api\Request\CreateOrderRequest;
 use Makamay\StockFlow\Http\Api\Request\IdempotencyKeyHeader;
 use Makamay\StockFlow\Http\Api\Response\JsonResponseWriter;
@@ -40,11 +41,17 @@ final readonly class CreateOrderAction
 
     public function __invoke(ServerRequestInterface $request, ResponseInterface $response): ResponseInterface
     {
+        $caller = AuthenticatedUserFromRequest::read($request);
         $idempotencyKey = IdempotencyKeyHeader::read($request);
         $input = CreateOrderRequest::fromParsedBody($request->getParsedBody());
 
+        // Customers order for themselves; admins must provide the customer's ID.
+        $customerId = $input->customerId
+            ?? $caller->customerId
+            ?? throw ValidationException::withErrors(['customerId' => ['This field is required.']]);
+
         try {
-            $result = $this->createOrder->handle($input->customerId, $input->lines, $idempotencyKey);
+            $result = $this->createOrder->handle($caller, $customerId, $input->lines, $idempotencyKey);
         } catch (CustomerNotFoundException) {
             throw ValidationException::withErrors(['customerId' => ['This customer does not exist.']]);
         } catch (InvalidOrderLinesException $exception) {

@@ -39,9 +39,9 @@ abstract class DatabaseHttpTestCase extends HttpTestCase
     protected Connection $connection;
 
     /**
-     * The EntityManager shared by all requests in a test.
-     * After changing data with raw SQL, call clear() so the next request
-     * reloads the updated data from the database.
+     * The app's EntityManager. All requests of a test share it (in
+     * production each request has its own), so after changing rows with
+     * plain SQL, call clear() to make the next request read them again.
      */
     protected EntityManagerInterface $entityManager;
 
@@ -61,7 +61,9 @@ abstract class DatabaseHttpTestCase extends HttpTestCase
         $this->connection = $entityManager->getConnection();
         $this->connection->beginTransaction();
 
-        // Requests use an admin token by default.
+        // Requests are sent as an admin by default, so tests of admin
+        // endpoints don't each need a login. Access tests set
+        // $this->accessToken to null or to a customer's token.
         $this->accessToken = $this->adminAccessToken();
     }
 
@@ -91,10 +93,24 @@ abstract class DatabaseHttpTestCase extends HttpTestCase
      */
     protected function customerAccessToken(): string
     {
-        $accessToken = $this->logInAs($this->registerUser())['accessToken'] ?? null;
+        return $this->logInNewCustomer()['accessToken'];
+    }
+
+    /**
+     * Registers and logs in a new customer; returns their access token and
+     * customer ID.
+     *
+     * @return array{accessToken: string, customerId: string}
+     */
+    protected function logInNewCustomer(): array
+    {
+        $body = self::registerBody();
+        $customerId = $this->postCreated('/v1/register', $body)['customerId'] ?? null;
+        $accessToken = $this->logInAs($body)['accessToken'] ?? null;
+        self::assertIsString($customerId);
         self::assertIsString($accessToken);
 
-        return $accessToken;
+        return ['accessToken' => $accessToken, 'customerId' => $customerId];
     }
 
     /**
